@@ -1,0 +1,35 @@
+# Drake 2.5 firmware
+
+PlatformIO project for **ESP32-WROOM-32** (`esp32dev`).
+
+- `src/pins.h` — GPIO + LED type
+- `src/ble_nus.cpp` — NimBLE Nordic UART, advertises `TMDrake_2.5`
+- `src/commands.cpp` — USB + BLE share `processCommand`
+- `src/modes.cpp` — non-blocking modes 0–10
+- `src/mic.cpp` — 12-bit envelope / gate
+- `src/settings.cpp` — NVS persist
+
+## Build / flash
+
+USB CP2102 on this bench is **COM5** (`upload_port` in `platformio.ini`).
+
+```bash
+cd firmware
+pio run
+pio run -t upload
+pio device monitor -b 115200
+```
+
+Libraries: Adafruit NeoPixel, NimBLE-Arduino 1.4.x (Arduino-ESP32 2.x via `espressif32@6.9.0`).
+
+Do not open the serial port with DTR/RTS asserted — that puts the chip in download mode. The TUI keeps both lines low. See [DEV.md](../DEV.md).
+
+## BLE smoke test
+
+After reset, phone BLE scan should list **TMDrake_2.5**. Serial log:
+
+```
+BLE advertising TMDrake_2.5
+BLE connect
+BLE notify on
+```

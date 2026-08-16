@@ -1,0 +1,27 @@
+name: drake_2_5_app
+description: Drake 2.5 tail controller — simple BLE NUS remote.
+publish_to: 'none'
+version: 0.2.0+2
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_blue_plus: ^1.35.0
+  permission_handler: ^11.3.1
+  shared_preferences: ^2.3.0
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/tmdrake_head.png
+    - assets/tmdrake_badge.png
+    - assets/tmdrake_icon.png

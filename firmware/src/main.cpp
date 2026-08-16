@@ -1,0 +1,69 @@
+#include <Arduino.h>
+
+#include "ble_nus.h"
+#include "commands.h"
+#include "leds.h"
+#include "mic.h"
+#include "modes.h"
+#include "pins.h"
+#include "state.h"
+
+static String usbBuf;
+static uint32_t lastStatMs = 0;
+static uint32_t lastSaveMs = 0;
+
+static void pollUsb() {
+  while (Serial.available() > 0) {
+    char ch = (char)Serial.read();
+    if (ch == '\n' || ch == '\r') {
+      if (usbBuf.length()) {
+        processCommand(usbBuf);
+        usbBuf = "";
+      }
+    } else if (usbBuf.length() < 80) {
+      usbBuf += ch;
+    }
+  }
+}
+
+void setup() {
+  pinMode(ONBOARD_LED_PIN, OUTPUT);
+  digitalWrite(ONBOARD_LED_PIN, HIGH);
+
+  Serial.begin(115200);
+  delay(200);
+  Serial.println();
+  Serial.println(F("Drake 2.5 Tail"));
+  Serial.println(F("USB 115200 · BLE TMDrake_2.5 · type ?"));
+
+  randomSeed(analogRead(MIC_PIN) ^ millis());
+  settingsLoad();
+  ledsBegin();
+  micBegin();
+  modesReset();
+  bleBegin();
+
+  digitalWrite(ONBOARD_LED_PIN, LOW);
+}
+
+void loop() {
+  pollUsb();
+  micTick();
+  modesTick();
+  bleTick();
+
+  uint32_t now = millis();
+  if (phoneSubscribed() && now - lastStatMs >= 500) {
+    lastStatMs = now;
+    notifyPhone(buildStat());
+  }
+
+  if (gSettingsDirty && now - lastSaveMs > 1500) {
+    lastSaveMs = now;
+    gSettingsDirty = false;
+    settingsSave();
+  }
+
+  // Heartbeat LED while advertising / running.
+  digitalWrite(ONBOARD_LED_PIN, (now / 400) % 2);
+}

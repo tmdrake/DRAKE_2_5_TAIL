@@ -1,0 +1,135 @@
+# Drake 2.5 Tail
+
+**Next developer:** start at **[DEV.md](DEV.md)** — locked decisions, bench paths, firmware/app map, and gotchas.
+
+**Tail only.** ESP32 firmware for spikes + analog mic + BLE. No Head, no paws, no suit hub.
+
+The 2014 RedBot tail used classic Bluetooth SPP (`$$$` / RN-42). This board is an **ESP32-WROOM-32** — Wi‑Fi **and BLE** are on the chip. Firmware advertises **`TMDrake_2.5`** as a Nordic UART Service (NUS) device so a phone can drive modes the same way Drake 2.0 APP talks to `TMDrake_tail`.
+
+```
+Phone (BLE NUS)  →  ESP32 tail  →  11 spikes + mic
+USB serial 115200  →  same commands (lab / first bring-up)
+```
+
+| | |
+|--|--|
+| Board | DORHEA ESP32-WROOM-32, CP2102, USB-C — flash as `esp32dev` |
+| USB | **COM5** (Silicon Labs CP210x) when plugged in |
+| BLE name | `TMDrake_2.5` |
+| NUS | `6E400001-B5A3-F393-E0A9-E50E24DCCA9E` |
+| Pins | [HARDWARE.md](HARDWARE.md) |
+| Wire format | [APP_INTERFACE.md](APP_INTERFACE.md) |
+| Dev notes | [DEV.md](DEV.md) |
+
+---
+
+## Two pieces in this repo
+
+| Folder | What it is | What it is not |
+|--------|------------|----------------|
+| `firmware/` | ESP32 C++ (PlatformIO / Arduino) — LEDs, mic, **BLE**, USB | Not a phone app |
+| `app/` | **Flutter** controller (same stack as Drake 2.0 APP) | Not a from-scratch native Gradle app |
+
+### “Wasn’t the other app Gradle?”
+
+**Drake 2.0 APP is Flutter.** The Android build is Gradle — every Flutter Android app has `android/app/build.gradle.kts`. The UI and BLE live in Dart (`lib/`).
+
+Drake 2.5 is the same:
+
+```
+app/
+  lib/                 ← Flutter / Dart (scan, modes, sliders)
+  android/             ← Gradle wrapper (permissions, APK)
+    app/build.gradle.kts
+```
+
+We did **not** rewrite the controller as a native Kotlin/Gradle app. That would throw away the working BLE link code from Drake 2.0. 2.5 is a thinner Flutter UI: device picker, one screen, no Head/fan/eyes.
+
+---
+
+## BLE (yes, the ESP32 does this)
+
+ESP32-WROOM-32 = dual-mode Bluetooth (Classic + **BLE 4.2**). Firmware uses **NimBLE** (not classic SPP, not Wi‑Fi).
+
+On boot it:
+
+1. Advertises name `TMDrake_2.5`
+2. Exposes NUS RX (phone writes commands) + TX (tail notifies `STAT` / `HBACK`)
+3. Speaks the same text language over USB 115200
+
+Drake 2.0 APP will also see this tail (it matches NUS and names containing `TMDrake`). Use **Drake 2.5** if both tails are on — it shows a list instead of grabbing the strongest RSSI.
+
+---
+
+## Flash firmware
+
+Board on USB (CP2102 → COM5):
+
+```bash
+cd firmware
+pio run -t upload
+pio device monitor -b 115200
+```
+
+You should see:
+
+```
+Drake 2.5 Tail
+USB 115200 · BLE TMDrake_2.5 · type ?
+BLE advertising TMDrake_2.5
+```
+
+Type `?` in the serial monitor, then `M5` (breathe) or `T0` (purple solid).
+
+Arduino IDE alternative: board **ESP32 Dev Module**, libraries **NimBLE-Arduino** + **Adafruit NeoPixel**. PlatformIO is the supported path.
+
+---
+
+## USB TUI (firmware bench)
+
+Close any Serial Monitor first (COM5 is exclusive).
+
+```bash
+pip install -r tools/requirements.txt
+python tools/tail_tui.py
+python tools/tail_tui.py -p COM5
+python tools/tail_tui.py --list
+```
+
+`0`–`9` change mode, `a` = blackout, `[` `]` brightness, `t` theme, `p` police, `l` flash, `:` then type `C255,0,0` + Enter for red. `q` quits.
+
+## Run the app
+
+```bash
+cd app
+flutter pub get
+flutter run
+```
+
+Phone: Scan → tap **TMDrake_2.5** → mode grid / color / brightness / mic.
+
+---
+
+## Modes
+
+| ID | Name | ID | Name |
+|----|------|----|------|
+| 0 | Sound Phase | 6 | Dragonfire |
+| 1 | Sound Pulse | 7 | Sparkle |
+| 2 | VU Meter | 8 | Wave |
+| 3 | Rainbow | 9 | Solid |
+| 4 | Comet | 10 | Blackout |
+| 5 | Breathe | | |
+
+USB / BLE extras: `L` flash · `R` resync · `Z` reboot · `P` police (LED extra) · `U`/`u`/`v` UV reserved.
+
+---
+
+## Bench first
+
+1. Confirm 30-pin vs 38-pin on the DORHEA module.
+2. Spikes: GPIO **13**, default 11× WS2812 GRB 800 kHz. 2014 parts were WS2811 RGB 400 kHz — if colors are wrong, edit `firmware/src/pins.h`.
+3. Mic: GPIO **36** (ADC1), 3.3 V Adafruit-style only.
+4. Do not power a full strip from the DevKit USB 5 V pin.
+
+http://tmdrake.com

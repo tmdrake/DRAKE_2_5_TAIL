@@ -1,0 +1,67 @@
+#include "state.h"
+
+#include <Preferences.h>
+
+TailState gState;
+bool gSettingsDirty = false;
+static Preferences prefs;
+
+static const uint8_t kTheme[5][3] = {
+    {157, 78, 221},  // purple
+    {255, 60, 0},    // fire
+    {80, 180, 255},  // ice
+    {255, 180, 40},  // gold
+    {20, 200, 100},  // emerald
+};
+
+void applyTheme(int id) {
+  if (id < 0 || id > 4) return;
+  gState.themeId = (int8_t)id;
+  gState.r = kTheme[id][0];
+  gState.g = kTheme[id][1];
+  gState.b = kTheme[id][2];
+  gState.mode = 9;
+  gState.policeExtra = false;
+}
+
+void applyCustomColor(uint8_t r, uint8_t g, uint8_t b) {
+  gState.r = r;
+  gState.g = g;
+  gState.b = b;
+  gState.themeId = -1;
+  gState.mode = 9;
+  gState.policeExtra = false;
+}
+
+void settingsLoad() {
+  prefs.begin("drake25", true);
+  gState.mode = prefs.getUChar("mode", 5);
+  gState.brightness = prefs.getUChar("B", 80);
+  gState.speed = prefs.getUChar("V", 50);
+  gState.amp = prefs.getUShort("S", 100);
+  gState.gate = prefs.getUShort("G", 300);
+  gState.preamp = prefs.getUShort("A", 100);
+  gState.soundOn = prefs.getBool("E", true);
+  gState.r = prefs.getUChar("r", 157);
+  gState.g = prefs.getUChar("g", 78);
+  gState.b = prefs.getUChar("b", 221);
+  gState.themeId = (int8_t)prefs.getChar("T", 0);
+  prefs.end();
+  if (gState.mode > 10) gState.mode = 5;
+}
+
+void settingsSave() {
+  prefs.begin("drake25", false);
+  prefs.putUChar("mode", gState.mode);
+  prefs.putUChar("B", gState.brightness);
+  prefs.putUChar("V", gState.speed);
+  prefs.putUShort("S", gState.amp);
+  prefs.putUShort("G", gState.gate);
+  prefs.putUShort("A", gState.preamp);
+  prefs.putBool("E", gState.soundOn);
+  prefs.putUChar("r", gState.r);
+  prefs.putUChar("g", gState.g);
+  prefs.putUChar("b", gState.b);
+  prefs.putChar("T", (char)gState.themeId);
+  prefs.end();
+}

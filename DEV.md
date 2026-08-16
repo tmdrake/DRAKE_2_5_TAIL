@@ -1,0 +1,176 @@
+# Notes for the next developer
+
+Read this before changing firmware or the phone app.
+
+This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE). It is **not** a fork of the 2.0 suit hub and **not** a line-by-line port of the 2014 Arduino sketch.
+
+---
+
+## What we already decided (do not reopen without asking)
+
+| Decision | Why |
+|----------|-----|
+| **Tail only** | No Head, no PAWB claws, no ESP-NOW, no ASK, no suit sync |
+| **Keep 2.0 mode names 0–10** | Drake 2.0 APP labels stay honest. Police is extra command `P`, not mode 6 |
+| **BLE NUS + APP_INTERFACE v2.0 text** | Phone and USB share one parser (`processCommand`) |
+| **Advertise `TMDrake_2.5`** | Distinct from `TMDrake_tail`. 2.0 APP will still *see* it (name contains `TMDrake` + NUS) |
+| **New Flutter app in `app/`** | Same TMDrake look as 2.0 (head, Impeller ambient, purple/cyan). Thinner UI + **device picker**. After first tap, **Keep tail linked** saves the ID and auto-reconnects |
+| **UV / IMU later** | Pins reserved. Commands stubbed. Owner thinks they have an IMU; confirm chip first |
+
+---
+
+## Three related trees (do not mix them)
+
+| Tree | Path / repo | Role |
+|------|-------------|------|
+| **2014 tail** | `C:\Users\drago\Desktop\Drakes_New_tail` | Stolen RedBot + RN-42 SPP. Personality only. Blocking `delay()`, classic BT |
+| **2.0 suit tail** | [tmdrake/DRAKE_2_0_TAIL](https://github.com/tmdrake/DRAKE_2_0_TAIL) | ESP32 **hub**: BLE + ESP-NOW Head + ASK paws |
+| **2.0 phone app** | `C:\Users\drago\Desktop\Drake APP` (`com.tmdrake.drake_2_0_app`) | Flutter. Auto-grabs strongest NUS / `TMDrake*` |
+| **This repo** | `C:\Users\drago\Desktop\Drake_2.5_Tail` (`com.tmdrake.drake_2_5_app`) | Standalone tail + simpler app |
+
+Both APKs can live on the same phone. They are **different applicationIds**.
+
+The 2.0 APP is **Flutter**. `android/` is just Gradle wrapping the APK. Do not rewrite 2.5 as native Kotlin unless someone explicitly wants that.
+
+---
+
+## This bench (as of 2026-04)
+
+| Item | Value |
+|------|--------|
+| Board | DORHEA ESP32-WROOM-32, 30-pin, CP2102, USB-C ([B0CRB5GSQV](https://www.amazon.com/dp/B0CRB5GSQV)) |
+| Chip flashed | **ESP32-D0WDQ6 rev 1.1** — WiFi + BT, dual core, 40 MHz crystal |
+| MAC | `8C:4F:00:AD:85:4C` |
+| USB | Silicon Labs CP210x → **COM5** |
+| Phone used | Samsung **SM-G986U** (S20+ 5G), Android 13, serial `R5CN21FMDYE` |
+| Flutter | `C:\Users\drago\flutter\bin\flutter.bat` (3.44.8) — not on PATH |
+| PlatformIO | `C:\Users\drago\AppData\Roaming\Python\Python314\Scripts\pio.exe` — not on PATH |
+| ADB | `C:\Users\drago\AppData\Local\Android\Sdk\platform-tools\adb.exe` |
+
+Some Amazon units shipped as 38-pin and do not fit the 30-pin breakout. Count pins on the module in your hand.
+
+---
+
+## Firmware map
+
+```
+firmware/src/
+  main.cpp        loop: USB + mic + modes + BLE + NVS debounce
+  pins.h          ONLY file to edit for wiring / LED chip / name
+  commands.cpp    USB and BLE both call processCommand()
+  ble_nus.cpp     NimBLE NUS, name TMDrake_2.5
+  modes.cpp       non-blocking millis() frames — never add delay() here
+  mic.cpp         12-bit ADC1, ~1.25 V offset 1551
+  leds.cpp        brightness scale + flash overlay
+  settings.cpp    NVS namespace "drake25"
+```
+
+Platform: `espressif32@6.9.0` (Arduino-ESP32 **2.0.17**) + **NimBLE-Arduino 1.4.3**.
+
+Do **not** bump to Arduino-ESP32 3.x / NimBLE 2.x without rewriting `ble_nus.cpp` callbacks (`onWrite` / `onSubscribe` signatures changed).
+
+### Flash / serial
+
+```powershell
+$env:Path = "C:\Users\drago\AppData\Roaming\Python\Python314\Scripts;" + $env:Path
+cd firmware
+pio run -t upload          # upload_port = COM5
+python ..\tools\tail_tui.py
+```
+
+Boot log must include:
+
+```
+Drake 2.5 Tail
+USB 115200 · BLE TMDrake_2.5 · type ?
+BLE advertising TMDrake_2.5
+```
+
+**DTR/RTS:** opening the COM port with DTR/RTS asserted drops the chip into download mode (`waiting for download`). The TUI forces `dtr=False, rts=False`. If serial looks like garbage + `waiting for download`, reset with GPIO0 high / EN pulse, or unplug USB.
+
+**COM5 is exclusive.** Close Serial Monitor / TUI before `pio run -t upload`, and vice versa.
+
+### Do not copy from 2014
+
+- RN-42 `$$$` / `SN,Drake Dragon`
+- `delay()` inside mode loops (ESP32 loop WDT)
+- RedBot accel library
+- EEPROMAnything → use NVS (`settings.cpp`)
+- `NEO_RGB + NEO_KHZ400` unless the strip is actually WS2811
+
+Wrong `LED_PIXEL_TYPE` = swapped colors. Prove with `C255,0,0` (must be red).
+
+---
+
+## Phone app map
+
+```
+app/lib/
+  main.dart
+  ui/home_page.dart     one screen: scan list → modes / theme / mic
+  ble/tail_link.dart    NUS + HB every 2s + STAT parse + picker
+  ble/nus_constants.dart
+  ble/tail_state.dart   mode labels 0–10 (2.0 names)
+```
+
+Package: `com.tmdrake.drake_2_5_app`  
+Launcher label: **Drake 2.5**
+
+```powershell
+cd app
+& "C:\Users\drago\flutter\bin\flutter.bat" build apk --debug
+& "C:\Users\drago\AppData\Local\Android\Sdk\platform-tools\adb.exe" devices
+& "C:\Users\drago\AppData\Local\Android\Sdk\platform-tools\adb.exe" install -r build\app\outputs\flutter-apk\app-debug.apk
+```
+
+**Keep tail linked** (default ON after first successful connect):
+
+- Saves `tail_remote_id` + name in SharedPreferences
+- On next launch, connects by ID (no “grab strongest RSSI”)
+- Backoff reconnect on drop; resume from background pokes `HB`
+- **Forget saved tail** clears prefs
+- No Android foreground service yet (2.0 APP has one). OS may pause BLE if the app is swiped away.
+
+Steal BLE stability ideas from Drake 2.0 APP (`BleLinkService`) if GATT 133 shows up: settle delay, write-without-response, soft STALE before hard reconnect. Do not copy Head/fan/eyes UI.
+
+---
+
+## Wire format (short)
+
+Full contract: [APP_INTERFACE.md](APP_INTERFACE.md).
+
+```
+Phone →  M0-10  B  V  S  G  A  E/e  C  T  HB  L  R  Z  ?
+Tail  →  HBACK Seq:n U:sec
+Tail  →  STAT M: B: V: S: G: A: E: C:r,g,b T: Mic: HeadB:0 HeadT:0 U: Seq:
+```
+
+Head commands `F*` `I` `D` are accepted and ignored. STAT always stubs `HeadB:0 HeadT:0`.
+
+2.5 extras: `P` police toggle (overrides until next `M`). `U`/`u`/`v` print `UV reserved`.
+
+---
+
+## Roadmap (not started)
+
+1. Confirm spike chip (WS2812 vs leftover 2014 WS2811) with RGB test.
+2. Wire mic on GPIO 36; tune `OFFSET` / gate against live `Mic`.
+3. UV PWM on GPIO 25 + live `U`/`u`/`v`.
+4. IMU on 21/22 once the chip is identified (not RedBot). Bump flash + optional accel color extra.
+5. Optional keep-linked FGS in the Flutter app.
+6. GitHub remote for this repo (local git only so far).
+
+---
+
+## If something is broken
+
+| Symptom | Check |
+|---------|--------|
+| `waiting for download` | DTR/RTS; unplug; TUI not opening in flash mode |
+| No COM port | CP2102 VCP driver |
+| Colors wrong | `LED_PIXEL_TYPE` in `pins.h` |
+| Mic stuck / noisy | Pin must be ADC1 (36). ADC2 dies when BLE is on |
+| Drake 2.0 APP grabbed this board | Expected — it matches any `TMDrake*` / NUS. Use Drake 2.5 picker |
+| `flutter` / `pio` / `adb` not found | Not on PATH — use the full paths in the bench table |
+| `pio` toolchain download fails | Retry; first install needed espressif32 6.9.0 xtensa 8.4.0 |
+| App install “apk does not exist” | `flutter build apk --debug` first; `flutter install` looks for *release* |
