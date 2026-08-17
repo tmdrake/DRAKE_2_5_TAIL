@@ -16,8 +16,8 @@ Some units in that listing shipped as 38-pin and do not fit the 30-pin breakout.
 | Function | GPIO | Notes |
 |----------|------|--------|
 | Spike data | **13** | Leaves 21/22 free for later I2C IMU |
-| Mic analog | **36** (VP, ADC1_CH0) | 3.3 V Adafruit electret, ~1.25 V bias |
-| Mic power | **4** | Optional; driven HIGH at boot |
+| Mic analog | **36** (VP, ADC1_CH0) | MAX9814 OUT |
+| Mic power / VDD | **4** | Driven **HIGH** at boot (~3.3 V). Fine for MAX9814 current. |
 | UV PWM | **25** | Reserved — not driven in v1 |
 | IMU SDA / SCL | **21 / 22** | Reserved |
 | Onboard LED | **2** | Bring-up |
@@ -50,15 +50,23 @@ If colors are rotated, change `LED_PIXEL_TYPE` in `pins.h` only.
 - Do not run 11 LEDs at full white off the DevKit USB 5 V pin.
 - Many WS2812s accept 3.3 V data; add a level shifter if the first pixel is flaky.
 
-## Mic
+## Mic — MAX9814 (locked)
 
-Adafruit electret + AGC, 0–3.3 V, DC bias ~1.25 V.
+Adafruit MAX9814 AGC electret. **3.3 V only** into GPIO 36. **No** 2.0 10 kΩ + 0.1 µF LPF (that was ~159 Hz and kills FFT bands).
 
-```
-OFFSET ≈ 1.25 / 3.3 * 4095 ≈ 1551
-```
+| MAX9814 | ESP32 |
+|---------|--------|
+| VDD | **GPIO 4** (firmware holds HIGH) or the 3.3 V pin — either is fine |
+| GND | GND |
+| OUT | **GPIO 36** (VP) |
+| GAIN | **VDD = 40 dB**, GND = 50 dB, float = 60 dB (this is *not* GPIO 4) |
+| AR | leave default / datasheet cap if the breakout already has one |
 
-Optional hardware LPF (same as 2.0): **~10 kΩ + 0.1 µF** at GPIO 36, fc ≈ 159 Hz.
+GPIO 4 as VDD is OK: MAX9814 draws a few mA; an ESP32 pin can source that. Firmware already does `digitalWrite(4, HIGH)` in `spectrumBegin()`.
+
+OUT is biased ~**1.25 V** on a 0–3.3 V swing. I2S ADC on GPIO 36 removes DC per FFT frame. Expect more BLE hash without the old LPF — AGC + software gate handle it.
+
+After wire-up: quiet `Mic` in the TUI, set **G** above that, tap `K0`–`K2` for kick.
 
 ## Reserved (roadmap)
 

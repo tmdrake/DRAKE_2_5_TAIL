@@ -137,7 +137,7 @@ USB / BLE extras: `L` flash · `R` resync · `Z` reboot · `P` police (LED extra
 
 ## Next bench (mic)
 
-Wire the Adafruit-style electret to **GPIO 36** (ADC1 / VP), 3.3 V, common GND. Optional mic power on **GPIO 4**. Do **not** add the old 2.0 10 kΩ + 0.1 µF (~159 Hz) LPF or the high FFT bands stay dead. After it is on, retune **gate G** against quiet `Mic` and tap a low band (`K0`–`K2`) for kick.
+**MAX9814**, no band-limit filter. VDD from **GPIO 4** (held HIGH) or 3.3 V. OUT → **GPIO 36**. Common GND. Gain pin is separate (VDD = 40 dB). See [HARDWARE.md](HARDWARE.md).
 
 ## Bench first
 

@@ -9,8 +9,8 @@
 // 2014 tail was NEO_RGB + NEO_KHZ400 (WS2811). Default assumes WS2812.
 #define LED_PIXEL_TYPE (NEO_GRB + NEO_KHZ800)
 
-#define MIC_PIN 36          // ADC1_CH0 / VP — do not use ADC2
-#define MIC_PWR_PIN 4
+#define MIC_PIN 36          // MAX9814 OUT — ADC1_CH0 / VP (not ADC2)
+#define MIC_PWR_PIN 4       // MAX9814 VDD, driven HIGH at boot
 #define UV_PIN 25           // reserved
 #define IMU_SDA_PIN 21      // reserved
 #define IMU_SCL_PIN 22      // reserved
