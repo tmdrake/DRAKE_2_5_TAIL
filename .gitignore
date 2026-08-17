@@ -21,3 +21,4 @@ app/android/app/src/main/java/io/flutter/plugins/
 *.iml
 .DS_Store
 Thumbs.db
+*.lnk

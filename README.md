@@ -2,6 +2,8 @@
 
 **Next developer:** start at **[DEV.md](DEV.md)** — locked decisions, bench paths, firmware/app map, and gotchas.
 
+2014 RedBot source is archived here as [`Drakes_New_tail_archive.rar`](Drakes_New_tail_archive.rar) ([notes](ORIGINAL_TAIL.md)). Not part of the ESP32 build.
+
 **Tail only.** ESP32 firmware for spikes + analog mic + BLE. No Head, no paws, no suit hub.
 
 The 2014 RedBot tail used classic Bluetooth SPP (`$$$` / RN-42). This board is an **ESP32-WROOM-32** — Wi‑Fi **and BLE** are on the chip. Firmware advertises **`TMDrake_2.5`** as a Nordic UART Service (NUS) device so a phone can drive modes the same way Drake 2.0 APP talks to `TMDrake_tail`.

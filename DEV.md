@@ -23,7 +23,7 @@ This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE)
 
 | Tree | Path / repo | Role |
 |------|-------------|------|
-| **2014 tail** | `C:\Users\drago\Desktop\Drakes_New_tail` | Stolen RedBot + RN-42 SPP. Personality only. Blocking `delay()`, classic BT |
+| **2014 tail** | [`Drakes_New_tail_archive.rar`](Drakes_New_tail_archive.rar) + [ORIGINAL_TAIL.md](ORIGINAL_TAIL.md) | Stolen RedBot + RN-42 SPP. Personality / notes only. Blocking `delay()`, classic BT |
 | **2.0 suit tail** | [tmdrake/DRAKE_2_0_TAIL](https://github.com/tmdrake/DRAKE_2_0_TAIL) | ESP32 **hub**: BLE + ESP-NOW Head + ASK paws |
 | **2.0 phone app** | `C:\Users\drago\Desktop\Drake APP` (`com.tmdrake.drake_2_0_app`) | Flutter. Auto-grabs strongest NUS / `TMDrake*` |
 | **This repo** | `C:\Users\drago\Desktop\Drake_2.5_Tail` (`com.tmdrake.drake_2_5_app`) | Standalone tail + simpler app |
