@@ -444,6 +444,8 @@ class TailLink extends ChangeNotifier {
         _parseStat(t);
       } else if (t.startsWith('HBACK')) {
         _parseHback(t);
+      } else if (t.startsWith('SPEC')) {
+        _parseSpec(t);
       }
     }
     notifyListeners();
@@ -458,6 +460,27 @@ class TailLink extends ChangeNotifier {
       }
     }
     return map;
+  }
+
+  void _parseSpec(String line) {
+    final rest = line.startsWith('SPEC') ? line.substring(4).trim() : line;
+    final parts = rest.split(RegExp(r'[, ]+'));
+    final next = List<int>.from(suit.spec);
+    var i = 0;
+    for (final p in parts) {
+      if (i >= 16) break;
+      final v = int.tryParse(p);
+      if (v == null) continue;
+      next[i++] = v.clamp(0, 255);
+    }
+    if (i > 0) suit.spec = next;
+  }
+
+  void setTriggerBand(int id) {
+    if (id < 0 || id > 15) return;
+    suit.triggerBand = id;
+    notifyListeners();
+    unawaited(send('K$id'));
   }
 
   void _parseHback(String line) {
@@ -489,6 +512,9 @@ class TailLink extends ChangeNotifier {
     if (map.containsKey('E')) suit.soundOn = map['E'] == '1';
     if (map.containsKey('Mic')) {
       suit.micLevel = int.tryParse(map['Mic']!) ?? suit.micLevel;
+    }
+    if (map.containsKey('K')) {
+      suit.triggerBand = int.tryParse(map['K']!) ?? suit.triggerBand;
     }
     if (map.containsKey('U')) {
       suit.uptimeSec = int.tryParse(map['U']!) ?? suit.uptimeSec;

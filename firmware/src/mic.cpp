@@ -1,25 +1,20 @@
 #include "mic.h"
 
-#include "pins.h"
+#include "spectrum.h"
 #include "state.h"
-
-// 12-bit ADC, Adafruit electret ~1.25 V bias on 3.3 V.
-static const int kOffset = 1551;
-static const int kDeadband = 12;
-static const uint32_t kTickMs = 2;  // 500 Hz
 
 static uint16_t rawCached = 0;
 static float env = 0;
 static float peak = 80;
 static uint32_t lastTick = 0;
 static uint32_t lastHotMs = 0;
+static const uint32_t kTickMs = 2;
+static const int kDeadband = 4;
 
 void micBegin() {
-  pinMode(MIC_PWR_PIN, OUTPUT);
-  digitalWrite(MIC_PWR_PIN, HIGH);
-  analogReadResolution(12);
-  analogSetPinAttenuation(MIC_PIN, ADC_11db);
-  analogRead(MIC_PIN);
+  env = 0;
+  peak = 80;
+  rawCached = 0;
 }
 
 void micTick() {
@@ -27,23 +22,26 @@ void micTick() {
   if (now - lastTick < kTickMs) return;
   lastTick = now;
 
-  int sample = analogRead(MIC_PIN);
-  int delta = sample - kOffset;
-  if (delta < 0) delta = -delta;
-  if (delta < kDeadband) delta = 0;
+  float level;
+  if (spectrumReady()) {
+    rawCached = spectrumTriggerRaw();
+    level = (float)rawCached;
+  } else {
+    rawCached = 0;
+    level = 0;
+  }
+  if (level < kDeadband) level = 0;
 
-  float level = (float)delta * (gState.preamp / 100.0f) * (gState.amp / 100.0f);
-  // Fast attack, slow release.
   if (level > env)
     env = env * 0.35f + level * 0.65f;
   else
-    env = env * 0.92f + level * 0.08f;
+    env = env * 0.90f + level * 0.10f;
 
   rawCached = (uint16_t)constrain((int)env, 0, 4000);
 
   if (env > peak) peak = env;
-  peak *= 0.9992f;
-  if (peak < 40) peak = 40;
+  peak *= 0.9985f;
+  if (peak < 30) peak = 30;
 
   if (gState.soundOn && rawCached > gState.gate) lastHotMs = now;
 }
@@ -51,6 +49,12 @@ void micTick() {
 uint16_t micRaw() { return rawCached; }
 
 float micNorm01() {
+  if (spectrumReady()) {
+    float n = spectrumTrigger01();
+    if (n < 0) n = 0;
+    if (n > 1) n = 1;
+    return n;
+  }
   float n = env / peak;
   if (n < 0) n = 0;
   if (n > 1) n = 1;

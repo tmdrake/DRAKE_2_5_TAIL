@@ -46,8 +46,10 @@ void settingsLoad() {
   gState.g = prefs.getUChar("g", 78);
   gState.b = prefs.getUChar("b", 221);
   gState.themeId = (int8_t)prefs.getChar("T", 0);
+  gState.triggerBand = prefs.getUChar("K", 2);
   prefs.end();
   if (gState.mode > 10) gState.mode = 5;
+  if (gState.triggerBand > 15) gState.triggerBand = 2;
 }
 
 void settingsSave() {
@@ -63,5 +65,6 @@ void settingsSave() {
   prefs.putUChar("g", gState.g);
   prefs.putUChar("b", gState.b);
   prefs.putChar("T", (char)gState.themeId);
+  prefs.putUChar("K", gState.triggerBand);
   prefs.end();
 }

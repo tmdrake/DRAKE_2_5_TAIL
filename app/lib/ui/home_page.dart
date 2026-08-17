@@ -466,6 +466,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             }),
             const SizedBox(height: 6),
             const Text(
+              'Spectrum · tap a band to trigger LEDs',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            _spectrum(cs, s),
+            const SizedBox(height: 6),
+            Text(
+              'Trigger K${s.triggerBand}  ~${kBandHz[s.triggerBand.clamp(0, 15)]} Hz',
+              style: const TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            const SizedBox(height: 16),
+            const Text(
               'Mic',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
@@ -528,6 +540,62 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _spectrum(ColorScheme cs, TailState s) {
+    return SizedBox(
+      height: 132,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: List.generate(16, (i) {
+          final v = (i < s.spec.length ? s.spec[i] : 0) / 255.0;
+          final sel = s.triggerBand == i;
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1.5),
+              child: GestureDetector(
+                onTap: () => link.setTriggerBand(i),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          heightFactor: v.clamp(0.04, 1.0),
+                          widthFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: sel
+                                  ? const Color(0xFFFFB428)
+                                  : cs.secondary.withValues(alpha: 0.35 + 0.65 * v),
+                              borderRadius: BorderRadius.circular(3),
+                              border: sel
+                                  ? Border.all(color: Colors.white, width: 1.2)
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      kBandHz[i] >= 1000
+                          ? '${(kBandHz[i] / 1000).toStringAsFixed(kBandHz[i] % 1000 == 0 ? 0 : 1)}k'
+                          : '${kBandHz[i]}',
+                      style: TextStyle(
+                        fontSize: 8,
+                        color: sel ? Colors.white : Colors.white54,
+                        fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }

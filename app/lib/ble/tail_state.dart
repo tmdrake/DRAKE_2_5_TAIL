@@ -43,7 +43,15 @@ class TailState {
   int themeId = 0;
   int uptimeSec = 0;
   int hbSeq = 0;
+  int triggerBand = 2;
+  List<int> spec = List<int>.filled(16, 0);
 }
+
+/// Center Hz for the 16 log bands (20 kHz sample → Nyquist 10 kHz).
+const List<int> kBandHz = [
+  50, 75, 110, 165, 250, 375, 560, 840,
+  1250, 1900, 2800, 4200, 5600, 7000, 8400, 9800,
+];
 
 const List<Map<String, dynamic>> kModes = [
   {'id': 0, 'name': 'Sound Phase', 'icon': Icons.graphic_eq},

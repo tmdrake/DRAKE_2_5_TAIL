@@ -81,21 +81,36 @@ G5–2000         mic gate (M0/M1 wake)
 E / e           sound detect on / off
 C<r>,<g>,<b>    solid color → M9
 T0–T4 | Tname   theme → M9
+K0–K15          FFT trigger band (feeds LED peaks / M0–M2)
 HB              heartbeat
 L               flash
 R               resync (reset animation phase)
 Z               reboot
-?               help + STAT
+?               help + STAT + SPEC
 ```
 
 Head leftovers (ignored): `F0` `F1` `F2` `FT` `I` `D`.
 
-### 2.5 extras (reserved)
+### 2.5 extras
 
 ```
 P               police bounce (LED-only extra; not a 0–10 id)
 U / u / v<n>    UV up / off / set — no-op until hardware
 ```
+
+### Spectrum (2.5)
+
+I2S ADC @ **20 kHz** on GPIO 36, 512-point FFT on **core 0**, 16 log bands (~50 Hz–9.8 kHz). Nyquist is 10 kHz.
+
+```
+App  →  K0 … K15     select trigger band (NVS)
+Tail →  SPEC 12,34,… 16× 0–255  ~12 Hz while BLE subscribed
+STAT includes K:<band>
+```
+
+Selected band energy drives `Mic` / M0–M2 intensity and LED peaks. Mode 2 paints the 16 bands onto the 11 spikes (gold = selected).
+
+Do **not** fit the old 2.0 ~159 Hz envelope LPF on GPIO 36 or high bands go dead.
 
 ---
 

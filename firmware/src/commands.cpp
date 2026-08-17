@@ -4,6 +4,7 @@
 #include "mic.h"
 #include "modes.h"
 #include "pins.h"
+#include "spectrum.h"
 #include "state.h"
 
 static int clampi(int v, int lo, int hi) {
@@ -28,6 +29,7 @@ String buildStat() {
   s += " C:" + String(gState.r) + "," + String(gState.g) + "," + String(gState.b);
   s += " T:" + String(gState.themeId);
   s += " Mic:" + String(micRaw());
+  s += " K:" + String(gState.triggerBand);
   s += " HeadB:0 HeadT:0";
   s += " U:" + String(millis() / 1000);
   s += " Seq:" + String(gState.hbSeq);
@@ -63,7 +65,8 @@ void processCommand(const String& raw) {
     return;
   }
   if (cmd == "?") {
-    reply(F("M0-10 B V S G A E/e C T HB L R Z P  (UV reserved U/u/v)"));
+    reply(F("M0-10 B V S G A E/e C T K0-15 HB L R Z P  (UV reserved)"));
+    reply(buildSpec());
     reply(buildStat());
     return;
   }
@@ -174,6 +177,17 @@ void processCommand(const String& raw) {
     reply(buildStat());
     return;
   }
+  if (c0 == 'K') {
+    int n = cmd.substring(1).toInt();
+    if (n >= 0 && n < SPEC_BANDS) {
+      gState.triggerBand = (uint8_t)n;
+      gSettingsDirty = true;
+    }
+    reply(String("OK K") + String(gState.triggerBand) + " ~" +
+          String(spectrumBandHz(gState.triggerBand)) + "Hz");
+    reply(buildStat());
+    return;
+  }
   if (c0 == 'T') {
     String rest = cmd.substring(1);
     if (rest.length() && isDigit(rest.charAt(0))) {
@@ -187,5 +201,5 @@ void processCommand(const String& raw) {
     return;
   }
 
-  reply(F("Commands: M B V S G A E/e C T HB L R Z P ?"));
+  reply(F("Commands: M B V S G A E/e C T K0-15 HB L R Z P ?"));
 }

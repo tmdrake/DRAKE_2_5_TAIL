@@ -6,10 +6,12 @@
 #include "mic.h"
 #include "modes.h"
 #include "pins.h"
+#include "spectrum.h"
 #include "state.h"
 
 static String usbBuf;
 static uint32_t lastStatMs = 0;
+static uint32_t lastSpecMs = 0;
 static uint32_t lastSaveMs = 0;
 
 static void pollUsb() {
@@ -36,10 +38,11 @@ void setup() {
   Serial.println(F("Drake 2.5 Tail"));
   Serial.println(F("USB 115200 · BLE TMDrake_2.5 · type ?"));
 
-  randomSeed(analogRead(MIC_PIN) ^ millis());
+  randomSeed(esp_random());
   settingsLoad();
   ledsBegin();
   micBegin();
+  spectrumBegin();
   modesReset();
   bleBegin();
 
@@ -56,6 +59,10 @@ void loop() {
   if (phoneSubscribed() && now - lastStatMs >= 500) {
     lastStatMs = now;
     notifyPhone(buildStat());
+  }
+  if (phoneSubscribed() && now - lastSpecMs >= 80) {
+    lastSpecMs = now;
+    notifyPhone(buildSpec());
   }
 
   if (gSettingsDirty && now - lastSaveMs > 1500) {

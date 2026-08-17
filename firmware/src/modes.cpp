@@ -5,6 +5,7 @@
 
 #include "leds.h"
 #include "mic.h"
+#include "spectrum.h"
 #include "state.h"
 
 static uint16_t hue = 0;
@@ -95,23 +96,41 @@ static void modeSoundPulse() {
 }
 
 static void modeVu() {
+  uint16_t nled = ledsCount();
+  ledsClear();
+  if (spectrumReady()) {
+    uint8_t b[SPEC_BANDS];
+    spectrumCopyBands(b);
+    uint8_t sel = gState.triggerBand;
+    if (sel >= SPEC_BANDS) sel = 0;
+    for (uint16_t i = 0; i < nled; i++) {
+      uint8_t src = (uint8_t)(i * SPEC_BANDS / nled);
+      if (src >= SPEC_BANDS) src = SPEC_BANDS - 1;
+      float n = b[src] / 255.0f;
+      bool pick = (src == sel);
+      if (pick)
+        ledsSet(i, 255, (uint8_t)(80 + 140 * n), 0);
+      else
+        ledsSet(i, (uint8_t)(40 + 80 * n), (uint8_t)(20 * n),
+                (uint8_t)(80 + 175 * n));
+    }
+    ledsShow();
+    return;
+  }
   float n = micNorm01();
-  uint16_t lit = (uint16_t)(n * ledsCount() + 0.4f);
-  if (lit > ledsCount()) lit = ledsCount();
+  uint16_t lit = (uint16_t)(n * nled + 0.4f);
+  if (lit > nled) lit = nled;
   if (lit > vuPeak) vuPeak = (uint8_t)lit;
   static uint32_t lastDecay = 0;
   if (millis() - lastDecay > 80) {
     lastDecay = millis();
     if (vuPeak > 0) vuPeak--;
   }
-  ledsClear();
-  for (uint16_t i = 0; i < lit && i < ledsCount(); i++) {
-    uint8_t t = (uint8_t)(i * 255 / ledsCount());
+  for (uint16_t i = 0; i < lit && i < nled; i++) {
+    uint8_t t = (uint8_t)(i * 255 / nled);
     ledsSet(i, t, 40, 255 - t);
   }
-  if (vuPeak > 0 && vuPeak <= ledsCount()) {
-    ledsSet(vuPeak - 1, 255, 80, 0);
-  }
+  if (vuPeak > 0 && vuPeak <= nled) ledsSet(vuPeak - 1, 255, 80, 0);
   ledsShow();
 }
 

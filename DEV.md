@@ -60,7 +60,8 @@ firmware/src/
   commands.cpp    USB and BLE both call processCommand()
   ble_nus.cpp     NimBLE NUS, name TMDrake_2.5
   modes.cpp       non-blocking millis() frames — never add delay() here
-  mic.cpp         12-bit ADC1, ~1.25 V offset 1551
+  mic.cpp         envelope + gate from FFT trigger band
+  spectrum.cpp    I2S ADC 20 kHz, 512 FFT on core 0, 16 bands
   leds.cpp        brightness scale + flash overlay
   settings.cpp    NVS namespace "drake25"
 ```
@@ -154,7 +155,8 @@ Head commands `F*` `I` `D` are accepted and ignored. STAT always stubs `HeadB:0 
 ## Roadmap (not started)
 
 1. Confirm spike chip (WS2812 vs leftover 2014 WS2811) with RGB test.
-2. Wire mic on GPIO 36; tune `OFFSET` / gate against live `Mic`.
+2. Wire mic on GPIO 36 **without** the 2.0 10 kΩ+0.1 µF (159 Hz) LPF if you want high FFT bands.
+3. Spectrum: tap a band in the app (`K0`–`K15`); mode 2 + M0/M1 follow that band.
 3. UV PWM on GPIO 25 + live `U`/`u`/`v`.
 4. IMU on 21/22 once the chip is identified (not RedBot). Bump flash + optional accel color extra.
 5. Optional keep-linked FGS in the Flutter app.

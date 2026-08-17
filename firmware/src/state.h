@@ -15,6 +15,7 @@ struct TailState {
   uint8_t b = 221;
   int8_t themeId = 0;      // -1 custom
   bool policeExtra = false;
+  uint8_t triggerBand = 2;  // K0–K15, default bass body
   uint32_t hbSeq = 0;
 };
 
