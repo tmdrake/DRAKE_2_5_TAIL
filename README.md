@@ -87,6 +87,14 @@ Arduino IDE alternative: board **ESP32 Dev Module**, libraries **NimBLE-Arduino*
 
 ---
 
+## Screens
+
+USB TUI (COM5) and Drake 2.5 on the S20+. Spectrum bars are live FFT; gold is the selected trigger band. No analog mic on the bench yet — tomorrow’s job.
+
+| USB TUI | Phone app |
+|:-------:|:---------:|
+| ![TUI](docs/tui.svg) | ![App](docs/app.png) |
+
 ## USB TUI (firmware bench)
 
 Close any Serial Monitor first (COM5 is exclusive).
@@ -126,6 +134,10 @@ Phone: Scan → tap **TMDrake_2.5** → mode grid / color / brightness / mic.
 USB / BLE extras: `L` flash · `R` resync · `Z` reboot · `P` police (LED extra) · `U`/`u`/`v` UV reserved.
 
 ---
+
+## Next bench (mic)
+
+Wire the Adafruit-style electret to **GPIO 36** (ADC1 / VP), 3.3 V, common GND. Optional mic power on **GPIO 4**. Do **not** add the old 2.0 10 kΩ + 0.1 µF (~159 Hz) LPF or the high FFT bands stay dead. After it is on, retune **gate G** against quiet `Mic` and tap a low band (`K0`–`K2`) for kick.
 
 ## Bench first
 
