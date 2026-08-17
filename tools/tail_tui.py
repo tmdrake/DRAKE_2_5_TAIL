@@ -62,6 +62,11 @@ THEMES = [
     (4, "emerald"),
 ]
 
+BAND_HZ = [
+    50, 75, 110, 165, 250, 375, 560, 840,
+    1250, 1900, 2800, 4200, 5600, 7000, 8400, 9800,
+]
+
 
 @dataclass
 class TailState:
@@ -77,6 +82,8 @@ class TailState:
     mic: int = 0
     uptime: int = 0
     seq: int = 0
+    trigger_band: int = 2
+    spec: list = field(default_factory=lambda: [0] * 16)
     log: Deque[str] = field(default_factory=lambda: deque(maxlen=14))
     connected: bool = False
     port: str = ""
@@ -112,6 +119,8 @@ def parse_stat(line: str, st: TailState) -> None:
                 st.theme = int(v)
             elif k == "Mic":
                 st.mic = int(float(v))
+            elif k == "K":
+                st.trigger_band = max(0, min(15, int(v)))
             elif k == "U":
                 st.uptime = int(float(v))
             elif k == "Seq":
@@ -119,6 +128,26 @@ def parse_stat(line: str, st: TailState) -> None:
         except ValueError:
             pass
     st.last_stat = time.time()
+
+
+def parse_spec(line: str, st: TailState) -> None:
+    if "SPEC" not in line:
+        return
+    rest = line[line.index("SPEC") + 4 :].strip()
+    vals = []
+    for p in rest.replace(" ", ",").split(","):
+        p = p.strip()
+        if not p:
+            continue
+        try:
+            vals.append(max(0, min(255, int(p))))
+        except ValueError:
+            continue
+    if vals:
+        spec = list(st.spec)
+        for i, v in enumerate(vals[:16]):
+            spec[i] = v
+        st.spec = spec
 
 
 def list_serial_ports():
@@ -238,6 +267,9 @@ class TailLink:
                     with self._lock:
                         if "STAT" in line:
                             parse_stat(line, self.st)
+                        if "SPEC" in line:
+                            parse_spec(line, self.st)
+                            continue
                         show = line if len(line) <= 72 else line[:69] + "…"
                         if any(k in show for k in ("STAT", "HBACK", "OK", "→", "UV", "P ")):
                             self.st.log.append(show)
@@ -308,22 +340,32 @@ def build_ui(st: TailState, hint: str) -> Layout:
     s2 = Table(show_header=False, box=box.SIMPLE, expand=True)
     s2.add_column("k", style="dim", width=8)
     s2.add_column("v")
+    khz = BAND_HZ[st.trigger_band] if 0 <= st.trigger_band < 16 else 0
     s2.add_row("Mic", f"{st.mic}  {bar(st.mic, 0, 800, 12)}")
+    s2.add_row("Trig K", f"K{st.trigger_band} ~{khz} Hz  (k/K)")
     s2.add_row("Gate G", f"{st.gate}  (wake M0/M1 when Mic > G)")
     s2.add_row("Uptime", f"{st.uptime}s")
     s2.add_row("HB Seq", f"{st.seq}")
+    spec_row = Text()
+    for i, v in enumerate(st.spec):
+        n = max(0, min(8, int(round(v / 255 * 8))))
+        ch = " ▁▂▃▄▅▆▇█"[n]
+        if i == st.trigger_band:
+            spec_row.append(ch, style="bold yellow")
+        else:
+            spec_row.append(ch, style="cyan")
     log_txt = "\n".join(st.log) if st.log else "[dim](log empty)[/]"
     layout["status"].update(
         Panel(
-            Group(s2, Text(""), Text.from_markup(f"[dim]{log_txt}[/]")),
-            title="Live / Log",
+            Group(s2, Text("FFT  "), spec_row, Text(""), Text.from_markup(f"[dim]{log_txt}[/]")),
+            title="Live / Spectrum / Log",
             border_style="green",
         )
     )
 
     help_text = (
         "[bold]Keys[/]  0-9 mode · a=M10 · [ ] B · ; ' V · , . S · g/G gate · n/N A · "
-        "e sound · t theme · p police · l flash · r resync · h HB · "
+        "k/K trigger band · e sound · t theme · p police · l flash · "
         "[bold cyan]:[/] cmd · q quit\n"
         f"[dim]{hint}[/]"
     )
@@ -363,7 +405,7 @@ def run_tui(port: str) -> None:
         console.print("Close Arduino Serial Monitor / another TUI, then retry.")
         sys.exit(1)
 
-    hint = "q quits · :C255,0,0 Enter for red · p = police extra"
+    hint = "q quits · k/K trigger band · :K0 Enter for sub · M2 = VU spectrum"
     last_hb = 0.0
     cmd_mode = False
     cmd_buf = ""
@@ -463,7 +505,15 @@ def run_tui(port: str) -> None:
                         link.send("HB")
                     elif ch == "?":
                         link.send("?")
-                    elif ch in ("p", "P"):
+                    elif ch == "k":
+                        with link._lock:
+                            nb = (link.st.trigger_band - 1) % 16
+                        link.send(f"K{nb}")
+                    elif ch == "K":
+                        with link._lock:
+                            nb = (link.st.trigger_band + 1) % 16
+                        link.send(f"K{nb}")
+                    elif ch == "p":
                         link.send("P")
                     elif ch == "z":
                         link.send("Z")
@@ -483,6 +533,8 @@ def run_tui(port: str) -> None:
                         mic=link.st.mic,
                         uptime=link.st.uptime,
                         seq=link.st.seq,
+                        trigger_band=link.st.trigger_band,
+                        spec=list(link.st.spec),
                         log=deque(link.st.log, maxlen=14),
                         connected=link.st.connected,
                         port=link.st.port,

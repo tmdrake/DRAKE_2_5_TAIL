@@ -60,9 +60,11 @@ void loop() {
     lastStatMs = now;
     notifyPhone(buildStat());
   }
-  if (phoneSubscribed() && now - lastSpecMs >= 80) {
+  if (now - lastSpecMs >= 100) {
     lastSpecMs = now;
-    notifyPhone(buildSpec());
+    String spec = buildSpec();
+    Serial.println(spec);
+    if (phoneSubscribed()) notifyPhone(spec);
   }
 
   if (gSettingsDirty && now - lastSaveMs > 1500) {
