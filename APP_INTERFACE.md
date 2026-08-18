@@ -91,8 +91,8 @@ K0–K15          FFT trigger band (feeds LED peaks / M0–M2)
 GN0–GN2         MAX9814 GAIN (0 float 60 dB · 1 GND 50 dB · 2 VDD 40 dB)
 AR0–AR2         MAX9814 AR (0 float 1:4000 · 1 GND 1:2000 · 2 VDD 1:500)
 HB              heartbeat
-L               flash
-R               resync (reset animation phase)
+L               flash — full-bright white, ignores B
+R               resync / reset animation phase (TUI / 2.0 APP). 2.5 app does not show it (tail only; no Head/paws). Later all-in-one app may bring it back.
 Z               reboot
 ?               help + STAT + SPEC
 ```

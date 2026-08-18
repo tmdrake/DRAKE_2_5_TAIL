@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../ble/nus_constants.dart';
@@ -578,24 +580,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               onChanged: link.setArMode,
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => link.send('L'),
-                    icon: const Icon(Icons.flash_on),
-                    label: const Text('Flash'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => link.send('R'),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Resync'),
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: () => link.send('L'),
+                icon: const Icon(Icons.flash_on),
+                label: const Text('Flash'),
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -761,7 +752,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _openColor() async {
-    var hsv = HSVColor.fromColor(link.suit.baseColor);
+    var hsv = HSVColor.fromColor(link.suit.baseColor).withValue(1);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -777,8 +768,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             final g = (c.g * 255).round();
             final b = (c.b * 255).round();
             void apply(HSVColor next) {
-              setS(() => hsv = next);
-              link.applyCustomColor(next.toColor());
+              setS(() => hsv = next.withValue(1));
+              link.applyCustomColor(next.withValue(1).toColor());
             }
 
             return SafeArea(
@@ -786,7 +777,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(
                       child: Container(
@@ -799,97 +789,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    Row(
-                      children: [
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            color: c,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Colors.white30, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.withValues(alpha: 0.45),
-                                blurRadius: 16,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Custom color',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'RGB  $r, $g, $b',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.white70,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              Text(
-                                'Drag the bars — tail updates live',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withValues(alpha: 0.45),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    _ColorBar(
-                      label: 'Hue',
-                      value: hsv.hue / 359.0,
-                      gradient: const [
-                        Color(0xFFFF0000),
-                        Color(0xFFFFFF00),
-                        Color(0xFF00FF00),
-                        Color(0xFF00FFFF),
-                        Color(0xFF0000FF),
-                        Color(0xFFFF00FF),
-                        Color(0xFFFF0000),
-                      ],
-                      onChanged: (t) => apply(hsv.withHue(t * 359.0)),
-                    ),
-                    _ColorBar(
-                      label: 'Saturation',
-                      value: hsv.saturation,
-                      gradient: [
-                        HSVColor.fromAHSV(1, hsv.hue, 0, hsv.value).toColor(),
-                        HSVColor.fromAHSV(1, hsv.hue, 1, hsv.value).toColor(),
-                      ],
-                      onChanged: (t) => apply(hsv.withSaturation(t)),
-                    ),
-                    _ColorBar(
-                      label: 'Brightness',
-                      value: hsv.value,
-                      gradient: [
-                        Colors.black,
-                        HSVColor.fromAHSV(1, hsv.hue, hsv.saturation, 1)
-                            .toColor(),
-                      ],
-                      onChanged: (t) => apply(hsv.withValue(t.clamp(0.08, 1))),
-                    ),
-                    const SizedBox(height: 8),
                     const Text(
-                      'Quick picks',
-                      style: TextStyle(fontSize: 12, color: Colors.white54),
+                      'Custom color',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
+                    Text(
+                      'RGB  $r, $g, $b  ·  drag the wheel',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _HueWheel(hsv: hsv, onChanged: apply),
+                    const SizedBox(height: 16),
                     Wrap(
+                      alignment: WrapAlignment.center,
                       spacing: 10,
                       runSpacing: 10,
                       children: _kQuickColors.map((qc) {
@@ -899,8 +819,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         return GestureDetector(
                           onTap: () => apply(HSVColor.fromColor(qc)),
                           child: Container(
-                            width: 40,
-                            height: 40,
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
                               color: qc,
                               shape: BoxShape.circle,
@@ -914,9 +834,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       }).toList(),
                     ),
                     const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Done'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Done'),
+                      ),
                     ),
                   ],
                 ),
@@ -940,71 +863,95 @@ const List<Color> _kQuickColors = [
   Color.fromRGBO(255, 255, 255, 1),
 ];
 
-class _ColorBar extends StatelessWidget {
-  const _ColorBar({
-    required this.label,
-    required this.value,
-    required this.gradient,
-    required this.onChanged,
-  });
+class _HueWheel extends StatelessWidget {
+  const _HueWheel({required this.hsv, required this.onChanged});
 
-  final String label;
-  final double value;
-  final List<Color> gradient;
-  final ValueChanged<double> onChanged;
+  final HSVColor hsv;
+  final ValueChanged<HSVColor> onChanged;
 
-  void _at(Offset local, double width) {
-    if (width <= 0) return;
-    onChanged((local.dx / width).clamp(0.0, 1.0));
+  static const double _size = 236;
+
+  HSVColor _at(Offset local) {
+    final c = _size / 2;
+    final dx = local.dx - c;
+    final dy = local.dy - c;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    final maxR = c - 8;
+    final sat = (dist / maxR).clamp(0.0, 1.0);
+    var deg = math.atan2(dy, dx) * 180 / math.pi;
+    if (deg < 0) deg += 360;
+    return HSVColor.fromAHSV(1, deg, sat, 1);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: Colors.white70),
-          ),
-          const SizedBox(height: 6),
-          LayoutBuilder(
-            builder: (context, box) {
-              final w = box.maxWidth;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (e) => _at(e.localPosition, w),
-                onHorizontalDragUpdate: (e) => _at(e.localPosition, w),
+    final angle = hsv.hue * math.pi / 180;
+    final r = hsv.saturation.clamp(0.0, 1.0) * (_size / 2 - 8);
+    final thumb = Offset(_size / 2 + math.cos(angle) * r,
+        _size / 2 + math.sin(angle) * r);
+
+    return Center(
+      child: GestureDetector(
+        onTapDown: (e) => onChanged(_at(e.localPosition)),
+        onPanUpdate: (e) => onChanged(_at(e.localPosition)),
+        child: SizedBox(
+          width: _size,
+          height: _size,
+          child: Stack(
+            children: [
+              const CustomPaint(size: Size.square(_size), painter: _WheelPaint()),
+              Positioned(
+                left: thumb.dx - 11,
+                top: thumb.dy - 11,
                 child: Container(
-                  height: 36,
+                  width: 22,
+                  height: 22,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    gradient: LinearGradient(colors: gradient),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: Align(
-                    alignment: Alignment((value.clamp(0, 1) * 2) - 1, 0),
-                    child: Container(
-                      width: 6,
-                      height: 32,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(3),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black54, blurRadius: 4),
-                        ],
-                      ),
-                    ),
+                    shape: BoxShape.circle,
+                    color: hsv.toColor(),
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black54, blurRadius: 4),
+                    ],
                   ),
                 ),
-              );
-            },
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _WheelPaint extends CustomPainter {
+  const _WheelPaint();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 4;
+    final rect = Rect.fromCircle(center: c, radius: radius);
+    final hue = Paint()
+      ..shader = const SweepGradient(
+        colors: [
+          Color(0xFFFF0000),
+          Color(0xFFFFFF00),
+          Color(0xFF00FF00),
+          Color(0xFF00FFFF),
+          Color(0xFF0000FF),
+          Color(0xFFFF00FF),
+          Color(0xFFFF0000),
+        ],
+      ).createShader(rect);
+    canvas.drawCircle(c, radius, hue);
+    final fade = Paint()
+      ..shader = RadialGradient(
+        colors: [Colors.white, Colors.white.withValues(alpha: 0)],
+      ).createShader(rect);
+    canvas.drawCircle(c, radius, fade);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -132,7 +132,8 @@ Phone: Scan → tap **TMDrake_2.5** → modes (incl. Equalizer + Police) / hue�
 | 5 | Breathe | | |
 
 2.5 extras (not 0–10 ids): **`EQ`** Equalizer · **`P`** Police · **`SRC0–2`** Phase/Pulse inject (mic / mix / K).  
-Also: `L` flash · `R` resync · `Z` reboot · `GN0–2` / `AR0–2` MAX9814 · `U`/`u`/`v` UV reserved.
+Also: `L` flash · `Z` reboot · `GN0–2` / `AR0–2` MAX9814 · `U`/`u`/`v` UV reserved.  
+`R` still works on USB/TUI (animation reset). The **2.5 app has no Resync** — that was suit-wide Head/paws lock. Later maybe one app for the whole suit.
 
 `T` / `C` update the palette only — they do **not** jump to Solid.
 

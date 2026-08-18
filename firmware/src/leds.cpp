@@ -70,8 +70,9 @@ void ledsTickFlash() {
     flashUntil = 0;
     return;
   }
+  // L flash is always full-bright white — ignore master B.
   for (uint16_t i = 0; i < NUM_LEDS; i++) {
-    strip.setPixelColor(i, scale(180), scale(180), scale(180));
+    strip.setPixelColor(i, 255, 255, 255);
   }
   strip.show();
 }

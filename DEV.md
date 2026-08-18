@@ -10,7 +10,7 @@ This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE)
 
 | Decision | Why |
 |----------|-----|
-| **Tail only** | No Head, no PAWB claws, no ESP-NOW, no ASK, no suit sync |
+| **Tail only (for now)** | No Head, no PAWB, no ESP-NOW, no ASK, no suit sync. App has no **Resync** — that was 2.0 phase lock for Head/paws. Firmware still accepts `R` (TUI). Later: maybe **one app** for tail + Head + paws; Resync comes back then. |
 | **Keep 2.0 mode names 0–10** | Drake 2.0 APP labels stay honest. Police is extra command `P`, not mode 6 |
 | **BLE NUS + APP_INTERFACE v2.0 text** | Phone and USB share one parser (`processCommand`) |
 | **Advertise `TMDrake_2.5`** | Distinct from `TMDrake_tail`. 2.0 APP will still *see* it (name contains `TMDrake` + NUS) |
@@ -166,8 +166,9 @@ Old NVS `G=300` (FFT-scale default) is migrated to `40` on load.
 3. UV PWM on GPIO 25 + live `U`/`u`/`v`.
 4. IMU on 21/22 once the chip is identified (not RedBot). Bump flash + optional accel color extra.
 5. Optional keep-linked foreground service in the Flutter app.
+6. **All-in-one app** (maybe): one phone UI for tail + Head + paws. Bring back Resync / suit phase lock, ESP-NOW, ASK. Do **not** fold that into this tail-only screen until that project starts.
 
-Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, and GitHub (`tmdrake/DRAKE_2_5_TAIL`) are **done**.
+Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, hue wheel, no-Resync app, and GitHub (`tmdrake/DRAKE_2_5_TAIL`) are **done**.
 
 ---
 
