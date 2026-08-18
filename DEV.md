@@ -16,6 +16,9 @@ This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE)
 | **Advertise `TMDrake_2.5`** | Distinct from `TMDrake_tail`. 2.0 APP will still *see* it (name contains `TMDrake` + NUS) |
 | **New Flutter app in `app/`** | Same TMDrake look as 2.0 (head, Impeller ambient, purple/cyan). Thinner UI + **device picker**. After first tap, **Keep tail linked** saves the ID and auto-reconnects |
 | **UV / IMU later** | Pins reserved. Commands stubbed. Owner thinks they have an IMU; confirm chip first |
+| **MAX9814 VDD = GPIO 4** | Stay on 4. Neighbors of GPIO 36 cannot source power. |
+| **MAX9814 GAIN = GPIO 32, AR = GPIO 33** | First output pins on the VP row. Tristate (`GN0–2` / `AR0–2`), NVS. Not 34/35 (input-only). |
+| **BPM** | Not built yet. Design: [BPM.md](BPM.md) — DJ-style onset + IOI / autocorrelation on the existing FFT |
 
 ---
 
@@ -34,7 +37,7 @@ The 2.0 APP is **Flutter**. `android/` is just Gradle wrapping the APK. Do not r
 
 ---
 
-## This bench (as of 2026-04)
+## This bench (as of 2026-08)
 
 | Item | Value |
 |------|--------|
@@ -60,7 +63,9 @@ firmware/src/
   commands.cpp    USB and BLE both call processCommand()
   ble_nus.cpp     NimBLE NUS, name TMDrake_2.5
   modes.cpp       non-blocking millis() frames — never add delay() here
-  mic.cpp         envelope + gate from FFT trigger band
+                  M0/M1 = 2.0 soundloop. G wakes. SRC0/1/2 = mic / mix / K inject.
+                  Idle = 2.0 fading() purple pulse @ 50 ms (not Speed, not theme).
+  mic.cpp         2.0 envelope: AC vs measured DC + floor + excess (VU / gate)
   spectrum.cpp    I2S ADC 20 kHz, 512 FFT on core 0, 16 bands
   leds.cpp        brightness scale + flash overlay
   settings.cpp    NVS namespace "drake25"
@@ -141,26 +146,28 @@ Steal BLE stability ideas from Drake 2.0 APP (`BleLinkService`) if GATT 133 show
 Full contract: [APP_INTERFACE.md](APP_INTERFACE.md).
 
 ```
-Phone →  M0-10  B  V  S  G  A  E/e  C  T  HB  L  R  Z  ?
+Phone →  M0-10  B  V  S  G  A  E/e  C  T  K0-15  SRC0-2  GN0-2  AR0-2  EQ  P  HB  L  R  Z  ?
 Tail  →  HBACK Seq:n U:sec
-Tail  →  STAT M: B: V: S: G: A: E: C:r,g,b T: Mic: HeadB:0 HeadT:0 U: Seq:
+Tail  →  STAT M: B: V: S: G: A: E: C:r,g,b T: Mic: K: SRC: GN: AR: EQ: P: HeadB:0 HeadT:0 U: Seq:
 ```
 
 Head commands `F*` `I` `D` are accepted and ignored. STAT always stubs `HeadB:0 HeadT:0`.
 
-2.5 extras: `P` police toggle (overrides until next `M`). `U`/`u`/`v` print `UV reserved`.
+2.5 extras: `P`/`P1`/`P0` police (not mode 6). `EQ` 16-band paint on 11 spikes. `SRC0–2` M0/M1 inject (mic / mix / K; **gate stays mic**). `GN0–2` / `AR0–2` MAX9814 (GPIO 32/33, NVS). `T`/`C` recolor only — do **not** switch to M9. `U`/`u`/`v` print `UV reserved`.
+
+Old NVS `G=300` (FFT-scale default) is migrated to `40` on load.
 
 ---
 
 ## Roadmap (not started)
 
-1. Confirm spike chip (WS2812 vs leftover 2014 WS2811) with RGB test.
-2. Wire mic on GPIO 36 **without** the 2.0 10 kΩ+0.1 µF (159 Hz) LPF if you want high FFT bands.
-3. Spectrum: tap a band in the app (`K0`–`K15`); mode 2 + M0/M1 follow that band.
+1. Confirm spike chip (WS2812 vs leftover 2014 WS2811) with RGB test (`C255,0,0` must be red).
+2. BPM tracker — [BPM.md](BPM.md). Optional later: Raspberry Pi as a heavier beat brain (aubio); tail still runs alone.
 3. UV PWM on GPIO 25 + live `U`/`u`/`v`.
 4. IMU on 21/22 once the chip is identified (not RedBot). Bump flash + optional accel color extra.
-5. Optional keep-linked FGS in the Flutter app.
-6. GitHub remote for this repo (local git only so far).
+5. Optional keep-linked foreground service in the Flutter app.
+
+Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, and GitHub (`tmdrake/DRAKE_2_5_TAIL`) are **done**.
 
 ---
 
@@ -172,6 +179,9 @@ Head commands `F*` `I` `D` are accepted and ignored. STAT always stubs `HeadB:0 
 | No COM port | CP2102 VCP driver |
 | Colors wrong | `LED_PIXEL_TYPE` in `pins.h` |
 | Mic stuck / noisy | Pin must be ADC1 (36). ADC2 dies when BLE is on |
+| M0/M1 stay on purple pulse | `E=1` and `G` above quiet `Mic` (default 40). Sound detect off = idle only |
+| Theme/color jumps to Solid | Fixed: `T`/`C` no longer set M9. Update firmware + app |
+| Idle EQ bars dance | Per-band floor + `|sample−DC|` deadband. Try `GN1` (50 dB) if hissy |
 | Drake 2.0 APP grabbed this board | Expected — it matches any `TMDrake*` / NUS. Use Drake 2.5 picker |
 | `flutter` / `pio` / `adb` not found | Not on PATH — use the full paths in the bench table |
 | `pio` toolchain download fails | Retry; first install needed espressif32 6.9.0 xtensa 8.4.0 |

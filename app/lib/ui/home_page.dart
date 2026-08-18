@@ -347,51 +347,87 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   0.0,
                   c.maxWidth,
                 );
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: kModes.map((m) {
-                    final sel = s.mode == m['id'];
-                    return SizedBox(
-                      width: w,
-                      child: Material(
-                        color: sel
-                            ? cs.primary.withValues(alpha: 0.45)
-                            : const Color(0xCC1E1230),
+                Widget tile({
+                  required bool sel,
+                  required IconData icon,
+                  required String name,
+                  required VoidCallback onTap,
+                }) {
+                  return SizedBox(
+                    width: w,
+                    child: Material(
+                      color: sel
+                          ? cs.primary.withValues(alpha: 0.45)
+                          : const Color(0xCC1E1230),
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => link.setMode(m['id'] as int),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Column(
-                              children: [
-                                Icon(
-                                  m['icon'] as IconData,
-                                  color: sel
-                                      ? cs.secondary
-                                      : cs.onSurface.withValues(alpha: 0.75),
+                        onTap: onTap,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Column(
+                            children: [
+                              Icon(
+                                icon,
+                                color: sel
+                                    ? cs.secondary
+                                    : cs.onSurface.withValues(alpha: 0.75),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                name,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight:
+                                      sel ? FontWeight.w700 : FontWeight.w500,
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  m['name'] as String,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: sel
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
+                    ),
+                  );
+                }
+
+                final tiles = <Widget>[];
+                for (final m in kModes) {
+                  tiles.add(
+                    tile(
+                      sel: !s.eqOn && !s.policeOn && s.mode == m['id'],
+                      icon: m['icon'] as IconData,
+                      name: m['name'] as String,
+                      onTap: () => link.setMode(m['id'] as int),
+                    ),
+                  );
+                  if (m['id'] == 2) {
+                    tiles.add(
+                      tile(
+                        sel: s.eqOn,
+                        icon: Icons.ssid_chart,
+                        name: 'Equalizer',
+                        onTap: link.setEqualizer,
+                      ),
                     );
-                  }).toList(),
+                  }
+                  if (m['id'] == 10) {
+                    tiles.add(
+                      tile(
+                        sel: s.policeOn,
+                        icon: Icons.local_police,
+                        name: 'Police',
+                        onTap: link.setPolice,
+                      ),
+                    );
+                  }
+                }
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: tiles,
                 );
               },
             ),
@@ -473,8 +509,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             _spectrum(cs, s),
             const SizedBox(height: 6),
             Text(
-              'Trigger K${s.triggerBand}  ~${kBandHz[s.triggerBand.clamp(0, 15)]} Hz',
+              'K${s.triggerBand}  ~${kBandHz[s.triggerBand.clamp(0, 15)]} Hz'
+              '  ·  G wakes  ·  inject ${kInjectSrc[s.injectSrc.clamp(0, 2)]}',
               style: const TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            const SizedBox(height: 8),
+            _triSelect(
+              cs: cs,
+              title: 'Phase / Pulse audio (after gate)',
+              value: s.injectSrc.clamp(0, 2),
+              labels: kInjectSrc,
+              captions: kInjectHint,
+              onChanged: link.setInjectSrc,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -493,7 +539,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 4),
             Text(
-              'raw Mic ${s.micLevel}  ·  gate ${s.gate.round()}',
+              'raw Mic ${s.micLevel}  ·  gate ${s.gate.round()}  ·  '
+              '${kGainDb[s.gainMode.clamp(0, 2)]}  ·  AR ${kArRatio[s.arMode.clamp(0, 2)]}',
               style: const TextStyle(fontSize: 12, color: Colors.white54),
             ),
             SwitchListTile(
@@ -513,6 +560,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setState(() => s.gate = v);
               link.sendDebounced('G${v.round()}');
             }),
+            const SizedBox(height: 8),
+            _triSelect(
+              cs: cs,
+              title: 'MAX9814 gain (GPIO 32)',
+              value: s.gainMode.clamp(0, 2),
+              labels: kGainDb,
+              captions: kGainHint,
+              onChanged: link.setGainMode,
+            ),
+            _triSelect(
+              cs: cs,
+              title: 'Attack / release (GPIO 33)',
+              value: s.arMode.clamp(0, 2),
+              labels: kArRatio,
+              captions: kArHint,
+              onChanged: link.setArMode,
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -600,6 +664,70 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _triSelect({
+    required ColorScheme cs,
+    required String title,
+    required int value,
+    required List<String> labels,
+    required List<String> captions,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Row(
+            children: List.generate(3, (i) {
+              final sel = value == i;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                  child: Material(
+                    color: sel
+                        ? cs.primary.withValues(alpha: 0.45)
+                        : const Color(0xCC1E1230),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onChanged(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Column(
+                          children: [
+                            Text(
+                              labels[i],
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight:
+                                    sel ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              captions[i],
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _slider(
     String label,
     double value,
@@ -633,48 +761,250 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _openColor() async {
-    double h = HSVColor.fromColor(link.suit.baseColor).hue;
-    double v = HSVColor.fromColor(link.suit.baseColor).value;
+    var hsv = HSVColor.fromColor(link.suit.baseColor);
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF1A0B2E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setS) {
-            final c = HSVColor.fromAHSV(1, h, 0.85, v).toColor();
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: c,
-                      borderRadius: BorderRadius.circular(10),
+            final c = hsv.toColor();
+            final r = (c.r * 255).round();
+            final g = (c.g * 255).round();
+            final b = (c.b * 255).round();
+            void apply(HSVColor next) {
+              setS(() => hsv = next);
+              link.applyCustomColor(next.toColor());
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
-                  ),
-                  Slider(
-                    value: h,
-                    max: 359,
-                    onChanged: (x) => setS(() => h = x),
-                    onChangeEnd: (_) => link.applyCustomColor(
-                      HSVColor.fromAHSV(1, h, 0.85, v).toColor(),
+                    Row(
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: c,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.white30, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.withValues(alpha: 0.45),
+                                blurRadius: 16,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Custom color',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'RGB  $r, $g, $b',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.white70,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              Text(
+                                'Drag the bars — tail updates live',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Slider(
-                    value: v,
-                    onChanged: (x) => setS(() => v = x),
-                    onChangeEnd: (_) => link.applyCustomColor(
-                      HSVColor.fromAHSV(1, h, 0.85, v).toColor(),
+                    const SizedBox(height: 18),
+                    _ColorBar(
+                      label: 'Hue',
+                      value: hsv.hue / 359.0,
+                      gradient: const [
+                        Color(0xFFFF0000),
+                        Color(0xFFFFFF00),
+                        Color(0xFF00FF00),
+                        Color(0xFF00FFFF),
+                        Color(0xFF0000FF),
+                        Color(0xFFFF00FF),
+                        Color(0xFFFF0000),
+                      ],
+                      onChanged: (t) => apply(hsv.withHue(t * 359.0)),
                     ),
-                  ),
-                ],
+                    _ColorBar(
+                      label: 'Saturation',
+                      value: hsv.saturation,
+                      gradient: [
+                        HSVColor.fromAHSV(1, hsv.hue, 0, hsv.value).toColor(),
+                        HSVColor.fromAHSV(1, hsv.hue, 1, hsv.value).toColor(),
+                      ],
+                      onChanged: (t) => apply(hsv.withSaturation(t)),
+                    ),
+                    _ColorBar(
+                      label: 'Brightness',
+                      value: hsv.value,
+                      gradient: [
+                        Colors.black,
+                        HSVColor.fromAHSV(1, hsv.hue, hsv.saturation, 1)
+                            .toColor(),
+                      ],
+                      onChanged: (t) => apply(hsv.withValue(t.clamp(0.08, 1))),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Quick picks',
+                      style: TextStyle(fontSize: 12, color: Colors.white54),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: _kQuickColors.map((qc) {
+                        final sel = (r - qc.r * 255).abs() < 8 &&
+                            (g - qc.g * 255).abs() < 8 &&
+                            (b - qc.b * 255).abs() < 8;
+                        return GestureDetector(
+                          onTap: () => apply(HSVColor.fromColor(qc)),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: qc,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: sel ? Colors.white : Colors.white24,
+                                width: sel ? 3 : 1.5,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
               ),
             );
           },
         );
       },
+    );
+  }
+}
+
+const List<Color> _kQuickColors = [
+  Color.fromRGBO(255, 40, 80, 1),
+  Color.fromRGBO(255, 120, 0, 1),
+  Color.fromRGBO(255, 220, 40, 1),
+  Color.fromRGBO(40, 220, 80, 1),
+  Color.fromRGBO(0, 220, 220, 1),
+  Color.fromRGBO(40, 120, 255, 1),
+  Color.fromRGBO(180, 60, 255, 1),
+  Color.fromRGBO(255, 255, 255, 1),
+];
+
+class _ColorBar extends StatelessWidget {
+  const _ColorBar({
+    required this.label,
+    required this.value,
+    required this.gradient,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final List<Color> gradient;
+  final ValueChanged<double> onChanged;
+
+  void _at(Offset local, double width) {
+    if (width <= 0) return;
+    onChanged((local.dx / width).clamp(0.0, 1.0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+          const SizedBox(height: 6),
+          LayoutBuilder(
+            builder: (context, box) {
+              final w = box.maxWidth;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (e) => _at(e.localPosition, w),
+                onHorizontalDragUpdate: (e) => _at(e.localPosition, w),
+                child: Container(
+                  height: 36,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: LinearGradient(colors: gradient),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Align(
+                    alignment: Alignment((value.clamp(0, 1) * 2) - 1, 0),
+                    child: Container(
+                      width: 6,
+                      height: 32,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(3),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black54, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

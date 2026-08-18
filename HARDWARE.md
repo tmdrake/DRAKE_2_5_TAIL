@@ -17,7 +17,9 @@ Some units in that listing shipped as 38-pin and do not fit the 30-pin breakout.
 |----------|------|--------|
 | Spike data | **13** | Leaves 21/22 free for later I2C IMU |
 | Mic analog | **36** (VP, ADC1_CH0) | MAX9814 OUT |
-| Mic power / VDD | **4** | Driven **HIGH** at boot (~3.3 V). Fine for MAX9814 current. |
+| Mic power / VDD | **4** | Stays here. Driven HIGH at boot. |
+| Mic GAIN | **32** | 3-state: Hi-Z / GND / 3.3 V. NVS `GN`. |
+| Mic AR | **33** | 3-state: Hi-Z / GND / 3.3 V. NVS `AR`. |
 | UV PWM | **25** | Reserved — not driven in v1 |
 | IMU SDA / SCL | **21 / 22** | Reserved |
 | Onboard LED | **2** | Bring-up |
@@ -50,23 +52,54 @@ If colors are rotated, change `LED_PIXEL_TYPE` in `pins.h` only.
 - Do not run 11 LEDs at full white off the DevKit USB 5 V pin.
 - Many WS2812s accept 3.3 V data; add a level shifter if the first pixel is flaky.
 
-## Mic — MAX9814 (locked)
+## Mic — MAX9814, 5-pin breakout (locked)
 
-Adafruit MAX9814 AGC electret. **3.3 V only** into GPIO 36. **No** 2.0 10 kΩ + 0.1 µF LPF (that was ~159 Hz and kills FFT bands).
+Adafruit-style AGC electret. **3.3 V only** into GPIO 36. **No** 2.0 10 kΩ + 0.1 µF LPF.
 
-| MAX9814 | ESP32 |
-|---------|--------|
-| VDD | **GPIO 4** (firmware holds HIGH) or the 3.3 V pin — either is fine |
-| GND | GND |
-| OUT | **GPIO 36** (VP) |
-| GAIN | **VDD = 40 dB**, GND = 50 dB, float = 60 dB (this is *not* GPIO 4) |
-| AR | leave default / datasheet cap if the breakout already has one |
+The five pads:
 
-GPIO 4 as VDD is OK: MAX9814 draws a few mA; an ESP32 pin can source that. Firmware already does `digitalWrite(4, HIGH)` in `spectrumBegin()`.
+| Pad | Must wire? | ESP32 |
+|-----|------------|--------|
+| **VDD** | yes | **GPIO 4** (held HIGH at boot) or the 3.3 V pin |
+| **GND** | yes | GND |
+| **OUT** | yes | **GPIO 36** (VP) |
+| **GAIN** | yes (DevKit) | **GPIO 32** — firmware tristate |
+| **AR** | yes (DevKit) | **GPIO 33** — firmware tristate |
 
-OUT is biased ~**1.25 V** on a 0–3.3 V swing. I2S ADC on GPIO 36 removes DC per FFT frame. Expect more BLE hash without the old LPF — AGC + software gate handle it.
+GPIO **34 / 35** sit closer to 36 but are **input-only** (no Hi-Z drive). GAIN/AR live on **32 / 33**, the first output pins on that row. VDD stays on **4**.
 
-After wire-up: quiet `Mic` in the TUI, set **G** above that, tap `K0`–`K2` for kick.
+### GAIN (3 options, command `GN0`–`GN2`, NVS)
+
+| `GN` | GAIN pad | Gain | When |
+|------|----------|------|------|
+| **0** (default) | **float** (GPIO 32 Hi-Z) | **60 dB** | quiet room; start here |
+| **1** | **GND** (GPIO 32 LOW) | **50 dB** | a bit less hiss / AGC pumping |
+| **2** | **VDD** (GPIO 32 HIGH) | **40 dB** | loud DJ / if FFT bars peg |
+
+This pad is **not** GPIO 4. GPIO 4 is only VDD.
+
+### AR (3 options, command `AR0`–`AR2`, NVS)
+
+| `AR` | AR pad | Attack / release |
+|------|--------|------------------|
+| **0** (default) | **float** (GPIO 33 Hi-Z) | 1:4000 |
+| **1** | **GND** (GPIO 33 LOW) | 1:2000 |
+| **2** | **VDD** (GPIO 33 HIGH) | 1:500 |
+
+Start at `GN0` / `AR0`. Saved in NVS with the other sliders; TUI `i` / `o` and the app Mic chips cycle them.
+
+**Why not 34 / 35?** Input-only — they cannot drive GND or 3.3 V. ESP32 **0–33** can: `INPUT` + pull disabled = float, `OUTPUT LOW`, `OUTPUT HIGH`.
+
+GPIO 4 as VDD is OK: MAX9814 draws a few mA. `digitalWrite(4, HIGH)` is already in `spectrumBegin()`.
+
+OUT is biased ~**1.25 V** on a 0–3.3 V swing. 12-bit mid is `1.25/3.3×4095 ≈ 1551` (same `OFFSET` as Drake 2.0 — a 1600/2048 mid clips the bottom half-wave and sticks the VU).
+
+- **VU / M0–M1 / STAT `Mic`:** time-domain `|sample − 1551|`, deadband 12, noise-floor excess (2.0 `micNorm01`).
+- **FFT / SPEC:** still mean-subtracts each 512-sample frame (measured DC, usually ~1551).
+
+Expect more BLE hash without the old LPF — AGC + software gate handle it.
+
+After wire-up: quiet `Mic` in the TUI, set **G** above that (default **40**). Tap `K0`–`K2` for kick. M0/M1 **SRC2** uses that band for inject; **SRC0** is 2.0 mic-only.
 
 ## Reserved (roadmap)
 

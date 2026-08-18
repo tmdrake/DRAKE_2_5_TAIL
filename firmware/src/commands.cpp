@@ -30,6 +30,11 @@ String buildStat() {
   s += " T:" + String(gState.themeId);
   s += " Mic:" + String(micRaw());
   s += " K:" + String(gState.triggerBand);
+  s += " GN:" + String(gState.gainMode);
+  s += " AR:" + String(gState.arMode);
+  s += " SRC:" + String(gState.injectSrc);
+  s += " EQ:" + String(gState.eqExtra ? 1 : 0);
+  s += " P:" + String(gState.policeExtra ? 1 : 0);
   s += " HeadB:0 HeadT:0";
   s += " U:" + String(millis() / 1000);
   s += " Seq:" + String(gState.hbSeq);
@@ -39,6 +44,18 @@ String buildStat() {
 static void reply(const String& line) {
   Serial.println(line);
   notifyPhone(line);
+}
+
+static const char* gainLabel(uint8_t n) {
+  if (n == 1) return "50dB GND";
+  if (n == 2) return "40dB VDD";
+  return "60dB float";
+}
+
+static const char* arLabel(uint8_t n) {
+  if (n == 1) return "1:2000 GND";
+  if (n == 2) return "1:500 VDD";
+  return "1:4000 float";
 }
 
 static void handleThemeName(const String& name) {
@@ -65,7 +82,7 @@ void processCommand(const String& raw) {
     return;
   }
   if (cmd == "?") {
-    reply(F("M0-10 B V S G A E/e C T K0-15 HB L R Z P  (UV reserved)"));
+    reply(F("M0-10 B V S G A E/e C T K0-15 SRC0-2 GN0-2 AR0-2 EQ HB L R Z P"));
     reply(buildSpec());
     reply(buildStat());
     return;
@@ -94,14 +111,29 @@ void processCommand(const String& raw) {
   }
   if (cmd == "e") {
     gState.soundOn = false;
+    micForceIdle();
     gSettingsDirty = true;
     reply(buildStat());
     return;
   }
-  if (cmd == "P") {
-    gState.policeExtra = !gState.policeExtra;
+  if (cmd == "P" || cmd.startsWith("P")) {
+    bool on = !gState.policeExtra;
+    if (cmd.length() > 1 && isDigit(cmd.charAt(1))) on = cmd.charAt(1) != '0';
+    gState.policeExtra = on;
+    if (on) gState.eqExtra = false;
     modesReset();
     reply(gState.policeExtra ? F("OK P on") : F("OK P off"));
+    reply(buildStat());
+    return;
+  }
+  if (cmd == "EQ" || cmd.startsWith("EQ")) {
+    bool on = true;
+    if (cmd.length() > 2 && isDigit(cmd.charAt(2))) on = cmd.charAt(2) != '0';
+    gState.eqExtra = on;
+    if (on) gState.policeExtra = false;
+    modesReset();
+    reply(gState.eqExtra ? F("OK EQ on") : F("OK EQ off"));
+    reply(buildStat());
     return;
   }
   if (cmd == "U") {
@@ -123,11 +155,58 @@ void processCommand(const String& raw) {
     return;
   }
 
+  // SRC before S (amp). Gate stays mic; this is M0/M1 inject only.
+  if (cmd.startsWith("SRC")) {
+    if (cmd.length() > 3 && isDigit(cmd.charAt(3))) {
+      int n = cmd.substring(3).toInt();
+      if (n >= 0 && n <= 2) {
+        gState.injectSrc = (uint8_t)n;
+        gSettingsDirty = true;
+      }
+    }
+    const char* lab = "mix";
+    if (gState.injectSrc == 0) lab = "mic";
+    else if (gState.injectSrc == 2) lab = "K";
+    reply(String("OK SRC") + String(gState.injectSrc) + " " + lab);
+    reply(buildStat());
+    return;
+  }
+
+  // GN/AR before single-letter G (gate) and A (preamp).
+  if (cmd.startsWith("GN")) {
+    if (cmd.length() > 2 && isDigit(cmd.charAt(2))) {
+      int n = cmd.substring(2).toInt();
+      if (n >= 0 && n <= 2) {
+        gState.gainMode = (uint8_t)n;
+        micHwApply();
+        gSettingsDirty = true;
+      }
+    }
+    reply(String("OK GN") + String(gState.gainMode) + " " +
+          gainLabel(gState.gainMode));
+    reply(buildStat());
+    return;
+  }
+  if (cmd.startsWith("AR")) {
+    if (cmd.length() > 2 && isDigit(cmd.charAt(2))) {
+      int n = cmd.substring(2).toInt();
+      if (n >= 0 && n <= 2) {
+        gState.arMode = (uint8_t)n;
+        micHwApply();
+        gSettingsDirty = true;
+      }
+    }
+    reply(String("OK AR") + String(gState.arMode) + " " + arLabel(gState.arMode));
+    reply(buildStat());
+    return;
+  }
+
   if (c0 == 'M') {
     int n = cmd.substring(1).toInt();
     if (n >= 0 && n <= 10) {
       gState.mode = (uint8_t)n;
       gState.policeExtra = false;
+      gState.eqExtra = false;
       modesReset();
       gSettingsDirty = true;
     }
@@ -171,7 +250,6 @@ void processCommand(const String& raw) {
     if (n == 3) {
       applyCustomColor((uint8_t)clampi(r, 0, 255), (uint8_t)clampi(g, 0, 255),
                        (uint8_t)clampi(b, 0, 255));
-      modesReset();
       gSettingsDirty = true;
     }
     reply(buildStat());
@@ -195,11 +273,10 @@ void processCommand(const String& raw) {
     } else {
       handleThemeName(rest);
     }
-    modesReset();
     gSettingsDirty = true;
     reply(buildStat());
     return;
   }
 
-  reply(F("Commands: M B V S G A E/e C T K0-15 HB L R Z P ?"));
+  reply(F("Commands: M B V S G A E/e C T K0-15 SRC0-2 GN0-2 AR0-2 EQ HB L R Z P ?"));
 }

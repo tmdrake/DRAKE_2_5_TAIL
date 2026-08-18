@@ -60,7 +60,8 @@ void loop() {
     lastStatMs = now;
     notifyPhone(buildStat());
   }
-  if (now - lastSpecMs >= 100) {
+  // ~30 Hz (3× the old 100 ms / 10 Hz push). FFT frame is ~26 ms @ 20 kHz / 512.
+  if (now - lastSpecMs >= 33) {
     lastSpecMs = now;
     String spec = buildSpec();
     Serial.println(spec);

@@ -3,17 +3,26 @@
 #include "spectrum.h"
 #include "state.h"
 
+// Drake 2.0 ballistics: |sample − 1.25 V| → EMA → noise floor → excess / peak.
+// I2S owns GPIO 36, so the abs-peak comes from the FFT core's last frame.
+
 static uint16_t rawCached = 0;
-static float env = 0;
-static float peak = 80;
+static float ema = 0;
+static float noiseFloor = 0;
+static float scalePeak = 80;
+static float lastNorm = 0;
 static uint32_t lastTick = 0;
 static uint32_t lastHotMs = 0;
-static const uint32_t kTickMs = 2;
-static const int kDeadband = 4;
+
+static const uint32_t kTickMs = 5;  // 2.0 MIC_STREAM_MS
+static const int kDeadband = 12;
+static const float kScaleMin = 60.0f;
 
 void micBegin() {
-  env = 0;
-  peak = 80;
+  ema = 0;
+  noiseFloor = 0;
+  scalePeak = 80;
+  lastNorm = 0;
   rawCached = 0;
 }
 
@@ -22,50 +31,66 @@ void micTick() {
   if (now - lastTick < kTickMs) return;
   lastTick = now;
 
-  float level;
-  if (spectrumReady()) {
-    rawCached = spectrumTriggerRaw();
-    level = (float)rawCached;
-  } else {
-    rawCached = 0;
-    level = 0;
-  }
-  if (level < kDeadband) level = 0;
+  float peak = 0;
+  if (spectrumReady()) peak = (float)spectrumEnvPeak();
+  if (peak < kDeadband) peak = 0;
 
-  if (level > env)
-    env = env * 0.35f + level * 0.65f;
+  float gain = (gState.preamp / 100.0f) * (gState.amp / 100.0f);
+  peak *= gain;
+
+  if (peak > ema)
+    ema = 0.55f * peak + 0.45f * ema;
   else
-    env = env * 0.90f + level * 0.10f;
+    ema = 0.20f * peak + 0.80f * ema;
 
-  rawCached = (uint16_t)constrain((int)env, 0, 4000);
+  long smoothed = (long)(ema + 0.5f);
+  if (smoothed < 2) {
+    smoothed = 0;
+    ema = 0;
+  }
+  rawCached = (uint16_t)constrain((int)smoothed, 0, 4000);
 
-  if (env > peak) peak = env;
-  peak *= 0.9985f;
-  if (peak < 30) peak = 30;
+  float sf = (float)smoothed;
+  if (noiseFloor < 1.0f)
+    noiseFloor = sf;
+  else if (sf < noiseFloor)
+    noiseFloor = 0.20f * sf + 0.80f * noiseFloor;
+  else
+    noiseFloor = 0.0015f * sf + 0.9985f * noiseFloor;
 
-  if (gState.soundOn && rawCached > gState.gate) lastHotMs = now;
+  long floorI = (long)(noiseFloor + 0.5f);
+  long margin = 12 + floorI / 20;
+  long excess = (long)rawCached - floorI - margin;
+  if (excess < 0) excess = 0;
+
+  if (excess > (long)scalePeak)
+    scalePeak = (float)excess;
+  else if (scalePeak > kScaleMin)
+    scalePeak = scalePeak * 0.99f;
+  if (scalePeak < kScaleMin) scalePeak = kScaleMin;
+
+  float n = (float)excess / scalePeak;
+  if (n > 1) n = 1;
+  if (n < 0.04f) n = 0;
+  lastNorm = n;
+
+  if (micHot()) lastHotMs = now;
 }
 
 uint16_t micRaw() { return rawCached; }
 
-float micNorm01() {
-  if (spectrumReady()) {
-    float n = spectrumTrigger01();
-    if (n < 0) n = 0;
-    if (n > 1) n = 1;
-    return n;
-  }
-  float n = env / peak;
-  if (n < 0) n = 0;
-  if (n > 1) n = 1;
-  return n;
-}
+float micNorm01() { return lastNorm; }
 
-bool micHot() { return gState.soundOn && rawCached > gState.gate; }
+bool micHot() {
+  // Drake 2.0: enableSound && micLevelCached > micGate (raw envelope).
+  return gState.soundOn && rawCached > gState.gate;
+}
 
 void micNoteQuietClock() {
   if (micHot()) lastHotMs = millis();
 }
+
+void micForceIdle() { lastHotMs = 0; }
 
 bool micQuietLong(uint32_t holdMs) {
   return (millis() - lastHotMs) > holdMs;

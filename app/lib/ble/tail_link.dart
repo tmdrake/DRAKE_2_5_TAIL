@@ -483,6 +483,27 @@ class TailLink extends ChangeNotifier {
     unawaited(send('K$id'));
   }
 
+  void setGainMode(int id) {
+    if (id < 0 || id > 2) return;
+    suit.gainMode = id;
+    notifyListeners();
+    unawaited(send('GN$id'));
+  }
+
+  void setArMode(int id) {
+    if (id < 0 || id > 2) return;
+    suit.arMode = id;
+    notifyListeners();
+    unawaited(send('AR$id'));
+  }
+
+  void setInjectSrc(int id) {
+    if (id < 0 || id > 2) return;
+    suit.injectSrc = id;
+    notifyListeners();
+    unawaited(send('SRC$id'));
+  }
+
   void _parseHback(String line) {
     final map = _tokenMap(line);
     if (map.containsKey('Seq')) {
@@ -515,6 +536,20 @@ class TailLink extends ChangeNotifier {
     }
     if (map.containsKey('K')) {
       suit.triggerBand = int.tryParse(map['K']!) ?? suit.triggerBand;
+    }
+    if (map.containsKey('GN')) {
+      final n = int.tryParse(map['GN']!);
+      if (n != null) suit.gainMode = n.clamp(0, 2);
+    }
+    if (map.containsKey('AR')) {
+      final n = int.tryParse(map['AR']!);
+      if (n != null) suit.arMode = n.clamp(0, 2);
+    }
+    if (map.containsKey('EQ')) suit.eqOn = map['EQ'] == '1';
+    if (map.containsKey('P')) suit.policeOn = map['P'] == '1';
+    if (map.containsKey('SRC')) {
+      final n = int.tryParse(map['SRC']!);
+      if (n != null) suit.injectSrc = n.clamp(0, 2);
     }
     if (map.containsKey('U')) {
       suit.uptimeSec = int.tryParse(map['U']!) ?? suit.uptimeSec;
@@ -569,15 +604,30 @@ class TailLink extends ChangeNotifier {
 
   void setMode(int id) {
     suit.mode = id;
+    suit.eqOn = false;
+    suit.policeOn = false;
     notifyListeners();
     unawaited(send('M$id'));
+  }
+
+  void setEqualizer() {
+    suit.eqOn = true;
+    suit.policeOn = false;
+    notifyListeners();
+    unawaited(send('EQ'));
+  }
+
+  void setPolice() {
+    suit.policeOn = true;
+    suit.eqOn = false;
+    notifyListeners();
+    unawaited(send('P1'));
   }
 
   void applyTheme(Map<String, dynamic> t) {
     suit.activeTheme = t['key'] as String;
     suit.themeId = t['id'] as int;
     suit.baseColor = t['color'] as Color;
-    suit.mode = 9;
     notifyListeners();
     unawaited(send('T${t['id']}'));
   }
@@ -586,12 +636,11 @@ class TailLink extends ChangeNotifier {
     suit.baseColor = c;
     suit.activeTheme = 'custom';
     suit.themeId = -1;
-    suit.mode = 9;
     notifyListeners();
     final r = (c.r * 255.0).round().clamp(0, 255);
     final g = (c.g * 255.0).round().clamp(0, 255);
     final b = (c.b * 255.0).round().clamp(0, 255);
-    unawaited(send('C$r,$g,$b'));
+    sendDebounced('C$r,$g,$b');
   }
 
   void _set(LinkState s, String msg) {

@@ -74,7 +74,7 @@ class TailState:
     brightness: int = 80
     speed: int = 50
     amp: int = 100
-    gate: int = 300
+    gate: int = 40
     preamp: int = 100
     sound: int = 1
     color: str = "157,78,221"
@@ -83,6 +83,11 @@ class TailState:
     uptime: int = 0
     seq: int = 0
     trigger_band: int = 2
+    eq_on: int = 0
+    police_on: int = 0
+    gain_mode: int = 0  # 0 float 60dB, 1 GND 50dB, 2 VDD 40dB
+    ar_mode: int = 0    # 0 float 1:4000, 1 GND 1:2000, 2 VDD 1:500
+    inject_src: int = 1  # 0 mic, 1 mix, 2 K
     spec: list = field(default_factory=lambda: [0] * 16)
     log: Deque[str] = field(default_factory=lambda: deque(maxlen=14))
     connected: bool = False
@@ -121,6 +126,16 @@ def parse_stat(line: str, st: TailState) -> None:
                 st.mic = int(float(v))
             elif k == "K":
                 st.trigger_band = max(0, min(15, int(v)))
+            elif k == "GN":
+                st.gain_mode = max(0, min(2, int(v)))
+            elif k == "AR":
+                st.ar_mode = max(0, min(2, int(v)))
+            elif k == "EQ":
+                st.eq_on = 1 if int(v) else 0
+            elif k == "P":
+                st.police_on = 1 if int(v) else 0
+            elif k == "SRC":
+                st.inject_src = max(0, min(2, int(v)))
             elif k == "U":
                 st.uptime = int(float(v))
             elif k == "Seq":
@@ -282,6 +297,11 @@ class TailLink:
                 break
 
 
+GAIN_LABELS = ("60dB float", "50dB GND", "40dB VDD")
+AR_LABELS = ("1:4000 float", "1:2000 GND", "1:500 VDD")
+SRC_LABELS = ("mic 2.0", "mix mic×K", "spectrum K")
+
+
 def bar(val: int, lo: int, hi: int, width: int = 16) -> str:
     if hi <= lo:
         return "·" * width
@@ -315,10 +335,15 @@ def build_ui(st: TailState, hint: str) -> Layout:
     mt.add_column("Mode")
     mt.add_column("", width=2)
     for mid, name in MODES:
-        mark = "▶" if mid == st.mode else ""
-        style = "bold white on purple" if mid == st.mode else ""
+        extra = st.eq_on or st.police_on
+        mark = "▶" if mid == st.mode and not extra else ""
+        style = "bold white on purple" if mid == st.mode and not extra else ""
         mt.add_row(str(mid), name, mark, style=style)
-    layout["modes"].update(Panel(mt, title="Modes  [0-9] [a]=10", border_style="cyan"))
+    eq_style = "bold white on purple" if st.eq_on else ""
+    mt.add_row("x", "Equalizer", "▶" if st.eq_on else "", style=eq_style)
+    p_style = "bold white on purple" if st.police_on else ""
+    mt.add_row("p", "Police", "▶" if st.police_on else "", style=p_style)
+    layout["modes"].update(Panel(mt, title="Modes  [0-9] [a]=10  [x]=EQ  [p]=Police", border_style="cyan"))
 
     stbl = Table(show_header=False, box=box.SIMPLE, expand=True)
     stbl.add_column("Key", style="yellow", width=6)
@@ -330,6 +355,12 @@ def build_ui(st: TailState, hint: str) -> Layout:
     stbl.add_row(", .", "S amp %", f"{st.amp}", bar(st.amp, 10, 400))
     stbl.add_row("g G", "G gate", f"{st.gate}", bar(st.gate, 5, 2000))
     stbl.add_row("n N", "A preamp %", f"{st.preamp}", bar(st.preamp, 50, 300))
+    gn = GAIN_LABELS[st.gain_mode] if 0 <= st.gain_mode < 3 else GAIN_LABELS[0]
+    ar = AR_LABELS[st.ar_mode] if 0 <= st.ar_mode < 3 else AR_LABELS[0]
+    stbl.add_row("i", "GAIN GN", f"GN{st.gain_mode} {gn}", "")
+    stbl.add_row("o", "AR", f"AR{st.ar_mode} {ar}", "")
+    src = SRC_LABELS[st.inject_src] if 0 <= st.inject_src < 3 else SRC_LABELS[1]
+    stbl.add_row("w", "Inject SRC", f"SRC{st.inject_src} {src}", "")
     stbl.add_row("e", "Sound detect", "ON" if st.sound else "OFF", "")
     th = next((n for i, n in THEMES if i == st.theme), "custom")
     stbl.add_row("t", "Theme", f"{st.theme} {th}", "")
@@ -343,6 +374,9 @@ def build_ui(st: TailState, hint: str) -> Layout:
     khz = BAND_HZ[st.trigger_band] if 0 <= st.trigger_band < 16 else 0
     s2.add_row("Mic", f"{st.mic}  {bar(st.mic, 0, 800, 12)}")
     s2.add_row("Trig K", f"K{st.trigger_band} ~{khz} Hz  (k/K)")
+    s2.add_row("Inject", SRC_LABELS[st.inject_src] if 0 <= st.inject_src < 3 else "?")
+    s2.add_row("GAIN", GAIN_LABELS[st.gain_mode] if 0 <= st.gain_mode < 3 else "?")
+    s2.add_row("AR", AR_LABELS[st.ar_mode] if 0 <= st.ar_mode < 3 else "?")
     s2.add_row("Gate G", f"{st.gate}  (wake M0/M1 when Mic > G)")
     s2.add_row("Uptime", f"{st.uptime}s")
     s2.add_row("HB Seq", f"{st.seq}")
@@ -365,7 +399,7 @@ def build_ui(st: TailState, hint: str) -> Layout:
 
     help_text = (
         "[bold]Keys[/]  0-9 mode · a=M10 · [ ] B · ; ' V · , . S · g/G gate · n/N A · "
-        "k/K trigger band · e sound · t theme · p police · l flash · "
+        "i GAIN · o AR · w inject SRC · k/K trigger band · x EQ · e sound · t theme · p police · l flash · "
         "[bold cyan]:[/] cmd · q quit\n"
         f"[dim]{hint}[/]"
     )
@@ -405,7 +439,7 @@ def run_tui(port: str) -> None:
         console.print("Close Arduino Serial Monitor / another TUI, then retry.")
         sys.exit(1)
 
-    hint = "q quits · k/K trigger band · :K0 Enter for sub · M2 = VU spectrum"
+    hint = "q quits · i GAIN · o AR · k/K trigger · :GN0 :AR0 · M2 = VU bar"
     last_hb = 0.0
     cmd_mode = False
     cmd_buf = ""
@@ -428,7 +462,7 @@ def run_tui(port: str) -> None:
         link.send(f"{prefix}{val}")
 
     try:
-        with Live(build_ui(link.st, hint), console=console, refresh_per_second=8) as live:
+        with Live(build_ui(link.st, hint), console=console, refresh_per_second=24) as live:
             while True:
                 now = time.time()
                 if now - last_hb >= 2.0 and not cmd_mode:
@@ -505,6 +539,14 @@ def run_tui(port: str) -> None:
                         link.send("HB")
                     elif ch == "?":
                         link.send("?")
+                    elif ch in ("i", "I"):
+                        with link._lock:
+                            ng = (link.st.gain_mode + 1) % 3
+                        link.send(f"GN{ng}")
+                    elif ch in ("o", "O"):
+                        with link._lock:
+                            na = (link.st.ar_mode + 1) % 3
+                        link.send(f"AR{na}")
                     elif ch == "k":
                         with link._lock:
                             nb = (link.st.trigger_band - 1) % 16
@@ -513,6 +555,12 @@ def run_tui(port: str) -> None:
                         with link._lock:
                             nb = (link.st.trigger_band + 1) % 16
                         link.send(f"K{nb}")
+                    elif ch in ("w", "W"):
+                        with link._lock:
+                            ns = (link.st.inject_src + 1) % 3
+                        link.send(f"SRC{ns}")
+                    elif ch in ("x", "X"):
+                        link.send("EQ")
                     elif ch == "p":
                         link.send("P")
                     elif ch == "z":
@@ -534,6 +582,11 @@ def run_tui(port: str) -> None:
                         uptime=link.st.uptime,
                         seq=link.st.seq,
                         trigger_band=link.st.trigger_band,
+                        eq_on=link.st.eq_on,
+                        police_on=link.st.police_on,
+                        gain_mode=link.st.gain_mode,
+                        ar_mode=link.st.ar_mode,
+                        inject_src=link.st.inject_src,
                         spec=list(link.st.spec),
                         log=deque(link.st.log, maxlen=14),
                         connected=link.st.connected,

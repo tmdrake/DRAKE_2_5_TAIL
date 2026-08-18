@@ -34,7 +34,7 @@ class TailState {
   double brightness = 80;
   double speed = 50;
   double amp = 100;
-  double gate = 300;
+  double gate = 40;
   double preamp = 100;
   bool soundOn = true;
   int micLevel = 0;
@@ -44,8 +44,21 @@ class TailState {
   int uptimeSec = 0;
   int hbSeq = 0;
   int triggerBand = 2;
+  int gainMode = 0; // 0 float 60dB, 1 GND 50dB, 2 VDD 40dB
+  int arMode = 0; // 0 float 1:4000, 1 GND 1:2000, 2 VDD 1:500
+  bool eqOn = false; // 2.5 extra — 16-band paint, not a 0–10 id
+  bool policeOn = false; // 2.5 extra — red/blue bounce, not mode 6
+  int injectSrc = 1; // 0 mic · 1 mix · 2 K-band
   List<int> spec = List<int>.filled(16, 0);
 }
+
+const List<String> kInjectSrc = ['Mic', 'Mix', 'Spectrum'];
+const List<String> kInjectHint = ['2.0 envelope', 'mic × K', 'selected K'];
+
+const List<String> kGainDb = ['60 dB', '50 dB', '40 dB'];
+const List<String> kGainHint = ['float', 'GND', 'VDD'];
+const List<String> kArRatio = ['1:4000', '1:2000', '1:500'];
+const List<String> kArHint = ['float', 'GND', 'VDD'];
 
 /// Center Hz for the 16 log bands (20 kHz sample → Nyquist 10 kHz).
 const List<int> kBandHz = [

@@ -16,13 +16,17 @@ python tools/tail_tui.py --list
 
 | Key | Action |
 |-----|--------|
-| `0`–`9` | Mode (`2` = VU / spectrum on spikes) |
+| `0`–`9` | Mode (`2` = VU bar; `x` = 16-band Equalizer) |
 | `a` | Mode 10 Blackout |
 | `k` / `K` | Trigger band − / + (`K0`–`K15`) |
 | `[` `]` | Brightness |
 | `;` `'` | Speed |
 | `,` `.` | Mic amp S |
 | `g` `G` | Gate |
+| `i` | Cycle MAX9814 GAIN (`GN0`–`GN2`) |
+| `o` | Cycle MAX9814 AR (`AR0`–`AR2`) |
+| `x` | Equalizer extra (`EQ`) |
+| `w` | Cycle Phase/Pulse inject (`SRC0` mic · `SRC1` mix · `SRC2` K) |
 | `t` | Next theme |
 | `p` | Police extra |
 | `l` | Flash |

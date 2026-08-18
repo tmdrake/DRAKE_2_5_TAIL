@@ -48,7 +48,7 @@ Tail →  STAT M:… B:… V:… S:… G:… A:… E:… C:r,g,b T:… Mic:… H
 Example:
 
 ```
-STAT M:1 B:65 V:100 S:100 G:300 A:100 E:1 C:255,60,0 T:1 Mic:260 HeadB:0 HeadT:0 U:340 Seq:168
+STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 AR:0 EQ:0 P:0 HeadB:0 HeadT:0 U:340 Seq:168
 ```
 
 | Token | Meaning |
@@ -63,6 +63,12 @@ STAT M:1 B:65 V:100 S:100 G:300 A:100 E:1 C:255,60,0 T:1 Mic:260 HeadB:0 HeadT:0
 | `C` | Solid RGB `r,g,b` |
 | `T` | Theme id −1…4 (−1 = custom `C`) |
 | `Mic` | Raw envelope |
+| `K` | FFT trigger band 0–15 |
+| `GN` | MAX9814 GAIN 0–2 (float / GND / VDD) |
+| `AR` | MAX9814 AR 0–2 (float / GND / VDD) |
+| `SRC` | M0/M1 inject 0–2 (mic / mix / K) |
+| `EQ` | Equalizer extra 0/1 |
+| `P` | Police extra 0/1 |
 | `HeadB` / `HeadT` | Always 0 (no Head) |
 | `U` | Uptime seconds |
 | `Seq` | Last HB sequence |
@@ -79,9 +85,11 @@ S10–400         mic amp %
 A50–300         mic preamp %
 G5–2000         mic gate (M0/M1 wake)
 E / e           sound detect on / off
-C<r>,<g>,<b>    solid color → M9
-T0–T4 | Tname   theme → M9
+C<r>,<g>,<b>    palette RGB (does not change mode)
+T0–T4 | Tname   theme palette (does not change mode)
 K0–K15          FFT trigger band (feeds LED peaks / M0–M2)
+GN0–GN2         MAX9814 GAIN (0 float 60 dB · 1 GND 50 dB · 2 VDD 40 dB)
+AR0–AR2         MAX9814 AR (0 float 1:4000 · 1 GND 1:2000 · 2 VDD 1:500)
 HB              heartbeat
 L               flash
 R               resync (reset animation phase)
@@ -94,9 +102,17 @@ Head leftovers (ignored): `F0` `F1` `F2` `FT` `I` `D`.
 ### 2.5 extras
 
 ```
-P               police bounce (LED-only extra; not a 0–10 id)
+P / P1 / P0     police bounce (LED-only extra; not a 0–10 id). STAT `P:0|1`
+EQ / EQ1 / EQ0  16-band equalizer on 11 spikes (2.5 extra; not a 0–10 id)
+SRC0 / SRC1 / SRC2  M0/M1 inject: mic · mix · K-band (gate stays mic; NVS)
+GN0 / GN1 / GN2 MAX9814 GAIN on GPIO 32 (NVS)
+AR0 / AR1 / AR2 MAX9814 AR on GPIO 33 (NVS)
 U / u / v<n>    UV up / off / set — no-op until hardware
 ```
+
+Parse `SRC*` **before** `S` (amp). Parse `GN*` / `AR*` **before** `G` (gate) and `A` (preamp). Extra STAT tokens are ignored by Drake 2.0 APP.
+
+**2.5 vs 2.0:** `T` / `C` change the palette only. They do **not** switch to M9. Tap `M9` for Solid. Drake 2.0 APP still works; theme chips there will recolor without jumping mode.
 
 ### Spectrum (2.5)
 
@@ -104,11 +120,11 @@ I2S ADC @ **20 kHz** on GPIO 36, 512-point FFT on **core 0**, 16 log bands (~50 
 
 ```
 App  →  K0 … K15     select trigger band (NVS)
-Tail →  SPEC 12,34,… 16× 0–255  ~12 Hz while BLE subscribed
+Tail →  SPEC 12,34,… 16× 0–255  ~30 Hz on USB and while BLE subscribed
 STAT includes K:<band>
 ```
 
-Selected band energy drives `Mic` / M0–M2 intensity and LED peaks. Mode 2 paints the 16 bands onto the 11 spikes (gold = selected).
+**G** wakes M0/M1 (`Mic` raw > G, ~2.5 s hold). Inject source is `SRC0` mic / `SRC1` mix / `SRC2` selected K (NVS). Mode 2 is the 2.0 VU bar. `EQ` paints the 16 bands on 11 spikes (gold = selected).
 
 Do **not** fit the old 2.0 ~159 Hz envelope LPF on GPIO 36 or high bands go dead.
 
@@ -118,9 +134,9 @@ Do **not** fit the old 2.0 ~159 Hz envelope LPF on GPIO 36 or high bands go dead
 
 | ID | Name | Behaviour |
 |----|------|-----------|
-| 0 | Sound Phase | Mic-gated hue flood; idle breathe when quiet |
-| 1 | Sound Pulse | Mic-gated 6-step chase; idle breathe when quiet |
-| 2 | VU Meter | Always-on mic bar |
+| 0 | Sound Phase | `E` + `Mic>G` wake, 2.5 s hold; flood HSV wheel; idle = 2.0 purple pulse (50 ms) |
+| 1 | Sound Pulse | Same gate; flood 6-color wheel; same 2.0 idle pulse |
+| 2 | VU Meter | 2.0-style rising bar + peak hold on **11** spikes (`|sample − 1.25 V|`) |
 | 3 | Rainbow | Chase |
 | 4 | Comet | Inject + shift |
 | 5 | Breathe | Theme-color pulse |
@@ -130,6 +146,6 @@ Do **not** fit the old 2.0 ~159 Hz envelope LPF on GPIO 36 or high bands go dead
 | 9 | Solid | `C` / theme |
 | 10 | Blackout | All off |
 
-M0/M1 wake when raw `Mic` > `G` and `E=1`. Quiet ~2.5 s → idle breathe.
+M0/M1 wake when raw `Mic` > `G` and `E=1`. Quiet ~2.5 s → **2.0 purple pulse** (`150,0,255`, 50 ms ticks, 0→75→0). Speed `V` is flood clock only (100→8 ms), not idle.
 
 Themes: `T0` purple `157,78,221` · `T1` fire `255,60,0` · `T2` ice `80,180,255` · `T3` gold `255,180,40` · `T4` emerald `20,200,100`.

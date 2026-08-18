@@ -8,4 +8,5 @@ uint16_t micRaw();
 float micNorm01();
 bool micHot();
 void micNoteQuietClock();
+void micForceIdle();
 bool micQuietLong(uint32_t holdMs);

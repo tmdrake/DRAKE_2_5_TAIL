@@ -89,7 +89,7 @@ Arduino IDE alternative: board **ESP32 Dev Module**, libraries **NimBLE-Arduino*
 
 ## Screens
 
-USB TUI (COM5) and Drake 2.5 on the S20+. Spectrum bars are live FFT; gold is the selected trigger band. No analog mic on the bench yet — tomorrow’s job.
+USB TUI (COM5) and Drake 2.5 on the S20+. Spectrum bars are live FFT; gold is the selected **K** trigger. MAX9814 is on GPIO 4 / 36 / 32 / 33.
 
 | USB TUI | Phone app |
 |:-------:|:---------:|
@@ -106,7 +106,7 @@ python tools/tail_tui.py -p COM5
 python tools/tail_tui.py --list
 ```
 
-`0`–`9` change mode, `a` = blackout, `[` `]` brightness, `t` theme, `p` police, `l` flash, `:` then type `C255,0,0` + Enter for red. `q` quits.
+`0`–`9` mode · `a` blackout · `x` Equalizer · `p` Police · `w` inject SRC · `i`/`o` GAIN/AR · `k`/`K` trigger band · `[` `]` brightness · `t` theme · `l` flash · `:` raw cmd · `q` quit.
 
 ## Run the app
 
@@ -116,7 +116,7 @@ flutter pub get
 flutter run
 ```
 
-Phone: Scan → tap **TMDrake_2.5** → mode grid / color / brightness / mic.
+Phone: Scan → tap **TMDrake_2.5** → modes (incl. Equalizer + Police) / hue–sat–value color picker / spectrum **K** / inject SRC / mic.
 
 ---
 
@@ -131,19 +131,22 @@ Phone: Scan → tap **TMDrake_2.5** → mode grid / color / brightness / mic.
 | 4 | Comet | 10 | Blackout |
 | 5 | Breathe | | |
 
-USB / BLE extras: `L` flash · `R` resync · `Z` reboot · `P` police (LED extra) · `U`/`u`/`v` UV reserved.
+2.5 extras (not 0–10 ids): **`EQ`** Equalizer · **`P`** Police · **`SRC0–2`** Phase/Pulse inject (mic / mix / K).  
+Also: `L` flash · `R` resync · `Z` reboot · `GN0–2` / `AR0–2` MAX9814 · `U`/`u`/`v` UV reserved.
+
+`T` / `C` update the palette only — they do **not** jump to Solid.
 
 ---
 
-## Next bench (mic)
+## Mic (MAX9814)
 
-**MAX9814**, no band-limit filter. VDD from **GPIO 4** (held HIGH) or 3.3 V. OUT → **GPIO 36**. Common GND. Gain pin is separate (VDD = 40 dB). See [HARDWARE.md](HARDWARE.md).
+No 2.0 159 Hz LPF. VDD **GPIO 4**, OUT **GPIO 36**, GAIN **GPIO 32**, AR **GPIO 33**. `GN0–2` / `AR0–2` persist in NVS. M0/M1 gate on broadband `Mic`; inject source is selectable. See [HARDWARE.md](HARDWARE.md).
 
 ## Bench first
 
 1. Confirm 30-pin vs 38-pin on the DORHEA module.
 2. Spikes: GPIO **13**, default 11× WS2812 GRB 800 kHz. 2014 parts were WS2811 RGB 400 kHz — if colors are wrong, edit `firmware/src/pins.h`.
-3. Mic: GPIO **36** (ADC1), 3.3 V Adafruit-style only.
+3. Mic: OUT **36**, VDD **4**, GAIN **32**, AR **33**. 3.3 V Adafruit-style only.
 4. Do not power a full strip from the DevKit USB 5 V pin.
 
 http://tmdrake.com

@@ -5,9 +5,10 @@ PlatformIO project for **ESP32-WROOM-32** (`esp32dev`).
 - `src/pins.h` — GPIO + LED type
 - `src/ble_nus.cpp` — NimBLE Nordic UART, advertises `TMDrake_2.5`
 - `src/commands.cpp` — USB + BLE share `processCommand`
-- `src/modes.cpp` — non-blocking modes 0–10
-- `src/mic.cpp` — 12-bit envelope / gate
-- `src/settings.cpp` — NVS persist
+- `src/modes.cpp` — modes 0–10 + EQ / Police extras; M0/M1 2.0 flood + idle pulse
+- `src/mic.cpp` — 2.0 envelope / gate (`|sample − DC|`)
+- `src/spectrum.cpp` — I2S ADC 20 kHz, 512 FFT, 16-band SPEC
+- `src/settings.cpp` — NVS (`GN` / `AR` / `SRC` / `K` / sliders)
 
 ## Build / flash
 
