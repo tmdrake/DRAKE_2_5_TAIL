@@ -1,5 +1,6 @@
 #include "commands.h"
 
+#include "bpm.h"
 #include "leds.h"
 #include "mic.h"
 #include "modes.h"
@@ -35,6 +36,8 @@ String buildStat() {
   s += " SRC:" + String(gState.injectSrc);
   s += " EQ:" + String(gState.eqExtra ? 1 : 0);
   s += " P:" + String(gState.policeExtra ? 1 : 0);
+  s += " BPM:" + String(bpmValue());
+  s += " Conf:" + String(bpmConf());
   s += " HeadB:0 HeadT:0";
   s += " U:" + String(millis() / 1000);
   s += " Seq:" + String(gState.hbSeq);

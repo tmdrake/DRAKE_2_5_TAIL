@@ -21,6 +21,7 @@ USB serial 115200  →  same commands (lab / first bring-up)
 | NUS | `6E400001-B5A3-F393-E0A9-E50E24DCCA9E` |
 | Pins | [HARDWARE.md](HARDWARE.md) |
 | Wire format | [APP_INTERFACE.md](APP_INTERFACE.md) |
+| BPM / hist | [BPM.md](BPM.md) |
 | Dev notes | [DEV.md](DEV.md) |
 
 ---
@@ -56,7 +57,7 @@ ESP32-WROOM-32 = dual-mode Bluetooth (Classic + **BLE 4.2**). Firmware uses **Ni
 On boot it:
 
 1. Advertises name `TMDrake_2.5`
-2. Exposes NUS RX (phone writes commands) + TX (tail notifies `STAT` / `HBACK`)
+2. Exposes NUS RX (phone writes commands) + TX (tail notifies `STAT` / `HBACK` / `SPEC` / `BHIST`)
 3. Speaks the same text language over USB 115200
 
 Drake 2.0 APP will also see this tail (it matches NUS and names containing `TMDrake`). Use **Drake 2.5** if both tails are on — it shows a list instead of grabbing the strongest RSSI.
@@ -77,7 +78,7 @@ You should see:
 
 ```
 Drake 2.5 Tail
-USB 115200 · BLE TMDrake_2.5 · type ?
+USB 115200 · BLE TMDrake_2.5 · BPM on · type ?
 BLE advertising TMDrake_2.5
 ```
 
@@ -89,7 +90,7 @@ Arduino IDE alternative: board **ESP32 Dev Module**, libraries **NimBLE-Arduino*
 
 ## Screens
 
-USB TUI (COM5) and Drake 2.5 on the S20+. Spectrum bars are live FFT; gold is the selected **K** trigger. MAX9814 is on GPIO 4 / 36 / 32 / 33.
+USB TUI (COM5) and Drake 2.5 on the S20+. Spectrum bars are live FFT; gold is the selected **K** trigger. BPM hist is the 22-bar IOI strip (70–180). MAX9814 is on GPIO 4 / 36 / 32 / 33.
 
 | USB TUI | Phone app |
 |:-------:|:---------:|
@@ -108,6 +109,8 @@ python tools/tail_tui.py --list
 
 `0`–`9` mode · `a` blackout · `x` Equalizer · `p` Police · `w` inject SRC · `i`/`o` GAIN/AR · `k`/`K` trigger band · `[` `]` brightness · `t` theme · `l` flash · `:` raw cmd · `q` quit.
 
+Live column shows **BPM + conf** and a **hist** sparkline (22 bars, 70–180). `SPEC` / `BHIST` are not in the log. After a firmware flash, quit and relaunch — COM5 is exclusive.
+
 ## Run the app
 
 ```bash
@@ -116,7 +119,9 @@ flutter pub get
 flutter run
 ```
 
-Phone: Scan → tap **TMDrake_2.5** → modes (incl. Equalizer + Police) / hue–sat–value color picker / spectrum **K** / inject SRC / mic.
+Phone: Scan → tap **TMDrake_2.5** → modes (incl. Equalizer + Police) / color wheel / spectrum **K** / inject SRC / **BPM + 22-bar hist** / Mic vs G.
+
+App version **0.3.1**. Package `com.tmdrake.drake_2_5_app`.
 
 ---
 
@@ -141,7 +146,7 @@ Also: `L` flash · `Z` reboot · `GN0–2` / `AR0–2` MAX9814 · `U`/`u`/`v` UV
 
 ## Mic (MAX9814)
 
-No 2.0 159 Hz LPF. VDD **GPIO 4**, OUT **GPIO 36**, GAIN **GPIO 32**, AR **GPIO 33**. `GN0–2` / `AR0–2` persist in NVS. M0/M1 gate on broadband `Mic`; inject source is selectable. See [HARDWARE.md](HARDWARE.md).
+No 2.0 159 Hz LPF. VDD **GPIO 4**, OUT **GPIO 36**, GAIN **GPIO 32**, AR **GPIO 33**. `GN0–2` / `AR0–2` persist in NVS. M0/M1 gate on broadband `Mic`; inject source is selectable. BPM uses **K0–K2 flux**, not `Mic`. See [HARDWARE.md](HARDWARE.md) and [BPM.md](BPM.md).
 
 ## Bench first
 

@@ -95,7 +95,8 @@ GPIO 4 as VDD is OK: MAX9814 draws a few mA. `digitalWrite(4, HIGH)` is already 
 OUT is biased ~**1.25 V** on a 0–3.3 V swing. 12-bit mid is `1.25/3.3×4095 ≈ 1551` (same `OFFSET` as Drake 2.0 — a 1600/2048 mid clips the bottom half-wave and sticks the VU).
 
 - **VU / M0–M1 / STAT `Mic`:** time-domain `|sample − 1551|`, deadband 12, noise-floor excess (2.0 `micNorm01`).
-- **FFT / SPEC:** still mean-subtracts each 512-sample frame (measured DC, usually ~1551).
+- **FFT / SPEC:** still mean-subtracts each 512-sample frame (measured DC, usually ~1551). 512 / 20 kHz = **25.6 ms** per window.
+- **BPM:** flux of mean K0–K2 excess (not `Mic`). See [BPM.md](BPM.md).
 
 Expect more BLE hash without the old LPF — AGC + software gate handle it.
 

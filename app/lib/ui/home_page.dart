@@ -529,21 +529,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               'Mic',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: (s.micLevel / 800).clamp(0.0, 1.0),
-                minHeight: 12,
-                backgroundColor: Colors.white12,
-                color: cs.secondary,
-              ),
-            ),
             const SizedBox(height: 4),
             Text(
-              'raw Mic ${s.micLevel}  ·  gate ${s.gate.round()}  ·  '
-              '${kGainDb[s.gainMode.clamp(0, 2)]}  ·  AR ${kArRatio[s.arMode.clamp(0, 2)]}',
+              s.bpm > 0
+                  ? 'BPM ${s.bpm}  ·  conf ${s.bpmConf}%'
+                  : 'BPM —  ·  listening (kick flux K0–K2)',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: s.bpm > 0 ? cs.secondary : Colors.white54,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _bpmHist(cs, s),
+            const SizedBox(height: 4),
+            const Text(
+              '70–180 · 5 BPM/bar · peak-norm IOI (same hist as Conf)',
+              style: TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            const SizedBox(height: 8),
+            _micVsGate(cs, s),
+            const SizedBox(height: 4),
+            Text(
+              'Same number: STAT Mic (EMA) vs G. Wake when Mic > G and detect is on. '
+              'VU/inject use a separate 0–1 excess, not this bar.',
               style: const TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            Text(
+              '${kGainDb[s.gainMode.clamp(0, 2)]}  ·  AR ${kArRatio[s.arMode.clamp(0, 2)]}',
+              style: const TextStyle(fontSize: 12, color: Colors.white38),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -652,6 +666,122 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           );
         }),
       ),
+    );
+  }
+
+  Widget _bpmHist(ColorScheme cs, TailState s) {
+    return SizedBox(
+      height: 96,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: List.generate(kBhistBars, (i) {
+          final v = (i < s.bhist.length ? s.bhist[i] : 0) / 255.0;
+          final lo = bhistBarLo(i);
+          final hi = bhistBarHi(i);
+          final sel = s.bpm > 0 && s.bpm >= lo && s.bpm <= hi;
+          final label = i == kBhistBars - 1
+              ? '$kBhistHi'
+              : (i % 4 == 0 ? '$lo' : '');
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: v.clamp(0.04, 1.0),
+                        widthFactor: 1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: sel
+                                ? const Color(0xFFFFB428)
+                                : const Color(0xFF9D4EDD)
+                                    .withValues(alpha: 0.35 + 0.65 * v),
+                            borderRadius: BorderRadius.circular(2),
+                            border: sel
+                                ? Border.all(color: Colors.white, width: 1.1)
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 8,
+                      color: sel ? Colors.white : Colors.white54,
+                      fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _micVsGate(ColorScheme cs, TailState s) {
+    final scale = [
+      400.0,
+      s.gate * 2.0,
+      s.micLevel.toDouble() * 1.15,
+    ].reduce((a, b) => a > b ? a : b);
+    final micT = (s.micLevel / scale).clamp(0.0, 1.0);
+    final gateT = (s.gate / scale).clamp(0.0, 1.0);
+    final hot = s.soundOn && s.micLevel > s.gate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 18,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              return Stack(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: micT,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: hot ? const Color(0xFF3DDC84) : cs.secondary,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: (gateT * box.maxWidth - 1).clamp(0.0, box.maxWidth - 2),
+                    top: 0,
+                    bottom: 0,
+                    child: Container(width: 2, color: Colors.white),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          hot
+              ? 'Mic ${s.micLevel}  >  G ${s.gate.round()}   wake'
+              : 'Mic ${s.micLevel}  ≤  G ${s.gate.round()}   idle',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: hot ? const Color(0xFF3DDC84) : Colors.white70,
+          ),
+        ),
+      ],
     );
   }
 

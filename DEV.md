@@ -18,7 +18,7 @@ This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE)
 | **UV / IMU later** | Pins reserved. Commands stubbed. Owner thinks they have an IMU; confirm chip first |
 | **MAX9814 VDD = GPIO 4** | Stay on 4. Neighbors of GPIO 36 cannot source power. |
 | **MAX9814 GAIN = GPIO 32, AR = GPIO 33** | First output pins on the VP row. Tristate (`GN0–2` / `AR0–2`), NVS. Not 34/35 (input-only). |
-| **BPM** | Not built yet. Design: [BPM.md](BPM.md) — DJ-style onset + IOI / autocorrelation on the existing FFT |
+| **BPM** | Add-on on this 2.5 tail (not a 2.6 product). Flux on K0–K2 + IOI histogram. STAT `BPM`/`Conf` + unsolicited `BHIST` (~5 Hz, 22 bars). App 0.3.1 + TUI. No LED drive yet. [BPM.md](BPM.md) |
 
 ---
 
@@ -66,7 +66,8 @@ firmware/src/
                   M0/M1 = 2.0 soundloop. G wakes. SRC0/1/2 = mic / mix / K inject.
                   Idle = 2.0 fading() purple pulse @ 50 ms (not Speed, not theme).
   mic.cpp         2.0 envelope: AC vs measured DC + floor + excess (VU / gate)
-  spectrum.cpp    I2S ADC 20 kHz, 512 FFT on core 0, 16 bands
+  spectrum.cpp    I2S ADC 20 kHz, 512 FFT on core 0, 16 bands; calls bpmOnFrame
+  bpm.cpp         kick flux K0–K2 + IOI histogram → STAT BPM/Conf + BHIST
   leds.cpp        brightness scale + flash overlay
   settings.cpp    NVS namespace "drake25"
 ```
@@ -88,7 +89,7 @@ Boot log must include:
 
 ```
 Drake 2.5 Tail
-USB 115200 · BLE TMDrake_2.5 · type ?
+USB 115200 · BLE TMDrake_2.5 · BPM on · type ?
 BLE advertising TMDrake_2.5
 ```
 
@@ -113,13 +114,14 @@ Wrong `LED_PIXEL_TYPE` = swapped colors. Prove with `C255,0,0` (must be red).
 ```
 app/lib/
   main.dart
-  ui/home_page.dart     one screen: scan list → modes / theme / mic
-  ble/tail_link.dart    NUS + HB every 2s + STAT parse + picker
-  ble/nus_constants.dart
-  ble/tail_state.dart   mode labels 0–10 (2.0 names)
+  ui/home_page.dart     one screen: scan list → modes / theme / mic / BPM hist
+  ble/tail_link.dart    NUS + HB every 2s + STAT / SPEC / BHIST parse + picker
+  ble/nus_constants.dart  appVersionLabel 0.3.1
+  ble/tail_state.dart   mode labels 0–10 (2.0 names) + bhist[22]
 ```
 
 Package: `com.tmdrake.drake_2_5_app`  
+Version: **0.3.1+4**  
 Launcher label: **Drake 2.5**
 
 ```powershell
@@ -148,7 +150,9 @@ Full contract: [APP_INTERFACE.md](APP_INTERFACE.md).
 ```
 Phone →  M0-10  B  V  S  G  A  E/e  C  T  K0-15  SRC0-2  GN0-2  AR0-2  EQ  P  HB  L  R  Z  ?
 Tail  →  HBACK Seq:n U:sec
-Tail  →  STAT M: B: V: S: G: A: E: C:r,g,b T: Mic: K: SRC: GN: AR: EQ: P: HeadB:0 HeadT:0 U: Seq:
+Tail  →  STAT M: B: V: S: G: A: E: C:r,g,b T: Mic: K: SRC: GN: AR: EQ: P: BPM: Conf: HeadB:0 HeadT:0 U: Seq:
+Tail  →  SPEC 16× 0–255 ~30 Hz
+Tail  →  BHIST 22× 0–255 ~5 Hz  (5 BPM/bar, 70–180, peak-norm)
 ```
 
 Head commands `F*` `I` `D` are accepted and ignored. STAT always stubs `HeadB:0 HeadT:0`.
@@ -157,18 +161,28 @@ Head commands `F*` `I` `D` are accepted and ignored. STAT always stubs `HeadB:0 
 
 Old NVS `G=300` (FFT-scale default) is migrated to `40` on load.
 
+NVS namespace `drake25` (1.5 s debounce after last change):
+
+| Saved | Not saved |
+|-------|-----------|
+| mode, B, V, S, G, A, E | EQ extra |
+| r, g, b, T, K | Police extra |
+| GN, AR, SRC | BPM / Conf / BHIST (live only) |
+
 ---
 
 ## Roadmap (not started)
 
 1. Confirm spike chip (WS2812 vs leftover 2014 WS2811) with RGB test (`C255,0,0` must be red).
-2. BPM tracker — [BPM.md](BPM.md). Optional later: Raspberry Pi as a heavier beat brain (aubio); tail still runs alone.
+2. BPM tracker — first slice + hist display is on the bench ([BPM.md](BPM.md)). Optional later: Raspberry Pi as a heavier beat brain (aubio); tail still runs alone. Do **not** drive LEDs from BPM yet.
 3. UV PWM on GPIO 25 + live `U`/`u`/`v`.
 4. IMU on 21/22 once the chip is identified (not RedBot). Bump flash + optional accel color extra.
 5. Optional keep-linked foreground service in the Flutter app.
 6. **All-in-one app** (maybe): one phone UI for tail + Head + paws. Bring back Resync / suit phase lock, ESP-NOW, ASK. Do **not** fold that into this tail-only screen until that project starts.
+7. **Log / dB mic + gate** (maybe, do not rush): envelope is **linear** peak-abs + peak-relative. **LED brightness already tracks the music well without compression** — leave inject/VU linear. `STAT Mic` and `G` are the **same EMA count** (wake if Mic > G). The app Mic bar is that pair with a white G tick. VU/inject is a **different** 0–1 excess/peak. If we add dB, put it on the Mic/G meter only.
+8. Optional app “lock this BPM” if Conf ≥ 50 for 2–3 s. Do not persist BPM in NVS.
 
-Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, hue wheel, no-Resync app, and GitHub (`tmdrake/DRAKE_2_5_TAIL`) are **done**.
+Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, hue wheel, no-Resync app, BPM readout + `BHIST`, and GitHub (`tmdrake/DRAKE_2_5_TAIL`) are **done**.
 
 ---
 
@@ -187,3 +201,6 @@ Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, hue wheel
 | `flutter` / `pio` / `adb` not found | Not on PATH — use the full paths in the bench table |
 | `pio` toolchain download fails | Retry; first install needed espressif32 6.9.0 xtensa 8.4.0 |
 | App install “apk does not exist” | `flutter build apk --debug` first; `flutter install` looks for *release* |
+| TUI shows BPM number but no hist | Restart TUI after pull/flash (`q` then `python tools/tail_tui.py`). Hist is the **hist** row under BPM, not the log (`BHIST` is skipped like `SPEC`). Empty bins are `·`. Conf does not gate bars. |
+| TUI missing after `pio upload` | Upload needs COM5 exclusive — the TUI was killed. Relaunch it. |
+| Phone has hist, TUI doesn’t | Firmware is fine (BLE `BHIST` works). TUI script is stale or clipped — restart from `tools/tail_tui.py`. |

@@ -7,6 +7,7 @@
 #include <driver/gpio.h>
 #include <driver/i2s.h>
 
+#include "bpm.h"
 #include "pins.h"
 #include "state.h"
 
@@ -28,6 +29,7 @@ static uint16_t envPeakAbs = 0;
 static uint16_t dcMean = 0;
 static float bandPeak[SPEC_BANDS];
 static float bandFloor[SPEC_BANDS];
+static float bassEnergy = 0;
 static volatile bool ready = false;
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -40,6 +42,7 @@ static int binForHz(float hz) {
 
 static void foldBands() {
   int prev = 1;
+  float bassAcc = 0;
   for (int i = 0; i < SPEC_BANDS; i++) {
     float hiHz = (i + 1 < SPEC_BANDS)
                      ? (kBandHz[i] + kBandHz[i + 1]) * 0.5f
@@ -78,7 +81,9 @@ static void foldBands() {
     if (nrm < 0.07f) nrm = 0;
     if (nrm > 1) nrm = 1;
     bands[i] = (uint8_t)(nrm * 255.0f);
+    if (i < 3) bassAcc += excess;
   }
+  bassEnergy = bassAcc * (1.0f / 3.0f);
 }
 
 static void applyTrigger() {
@@ -163,7 +168,9 @@ static void spectrumTask(void*) {
     foldBands();
     applyTrigger();
     ready = true;
+    float e = bassEnergy;
     portEXIT_CRITICAL(&mux);
+    bpmOnFrame(e);
     vTaskDelay(1);
   }
 }

@@ -22,6 +22,16 @@ extension LinkStateX on LinkState {
   }
 }
 
+/// IOI histogram folded to 22 bars × 5 BPM (70–180; last bar 175–180).
+const int kBhistBars = 22;
+const int kBhistLo = 70;
+const int kBhistHi = 180;
+
+int bhistBarLo(int i) => kBhistLo + i * 5;
+
+int bhistBarHi(int i) =>
+    i >= kBhistBars - 1 ? kBhistHi : kBhistLo + i * 5 + 4;
+
 class FoundTail {
   FoundTail({required this.device, required this.rssi, required this.name});
   final BluetoothDevice device;
@@ -49,7 +59,10 @@ class TailState {
   bool eqOn = false; // 2.5 extra — 16-band paint, not a 0–10 id
   bool policeOn = false; // 2.5 extra — red/blue bounce, not mode 6
   int injectSrc = 1; // 0 mic · 1 mix · 2 K-band
+  int bpm = 0;
+  int bpmConf = 0;
   List<int> spec = List<int>.filled(16, 0);
+  List<int> bhist = List<int>.filled(kBhistBars, 0);
 }
 
 const List<String> kInjectSrc = ['Mic', 'Mix', 'Spectrum'];

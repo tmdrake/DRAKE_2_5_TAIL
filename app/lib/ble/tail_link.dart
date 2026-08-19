@@ -446,6 +446,8 @@ class TailLink extends ChangeNotifier {
         _parseHback(t);
       } else if (t.startsWith('SPEC')) {
         _parseSpec(t);
+      } else if (t.startsWith('BHIST')) {
+        _parseBhist(t);
       }
     }
     notifyListeners();
@@ -474,6 +476,20 @@ class TailLink extends ChangeNotifier {
       next[i++] = v.clamp(0, 255);
     }
     if (i > 0) suit.spec = next;
+  }
+
+  void _parseBhist(String line) {
+    final rest = line.startsWith('BHIST') ? line.substring(5).trim() : line;
+    final parts = rest.split(RegExp(r'[, ]+'));
+    final next = List<int>.from(suit.bhist);
+    var i = 0;
+    for (final p in parts) {
+      if (i >= kBhistBars) break;
+      final v = int.tryParse(p);
+      if (v == null) continue;
+      next[i++] = v.clamp(0, 255);
+    }
+    if (i > 0) suit.bhist = next;
   }
 
   void setTriggerBand(int id) {
@@ -547,6 +563,13 @@ class TailLink extends ChangeNotifier {
     }
     if (map.containsKey('EQ')) suit.eqOn = map['EQ'] == '1';
     if (map.containsKey('P')) suit.policeOn = map['P'] == '1';
+    if (map.containsKey('BPM')) {
+      suit.bpm = int.tryParse(map['BPM']!) ?? suit.bpm;
+    }
+    if (map.containsKey('Conf')) {
+      final n = int.tryParse(map['Conf']!);
+      if (n != null) suit.bpmConf = n.clamp(0, 100);
+    }
     if (map.containsKey('SRC')) {
       final n = int.tryParse(map['SRC']!);
       if (n != null) suit.injectSrc = n.clamp(0, 2);

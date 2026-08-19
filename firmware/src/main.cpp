@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 #include "ble_nus.h"
+#include "bpm.h"
 #include "commands.h"
 #include "leds.h"
 #include "mic.h"
@@ -12,6 +13,7 @@
 static String usbBuf;
 static uint32_t lastStatMs = 0;
 static uint32_t lastSpecMs = 0;
+static uint32_t lastBhistMs = 0;
 static uint32_t lastSaveMs = 0;
 
 static void pollUsb() {
@@ -36,7 +38,7 @@ void setup() {
   delay(200);
   Serial.println();
   Serial.println(F("Drake 2.5 Tail"));
-  Serial.println(F("USB 115200 · BLE TMDrake_2.5 · type ?"));
+  Serial.println(F("USB 115200 · BLE TMDrake_2.5 · BPM on · type ?"));
 
   randomSeed(esp_random());
   settingsLoad();
@@ -66,6 +68,12 @@ void loop() {
     String spec = buildSpec();
     Serial.println(spec);
     if (phoneSubscribed()) notifyPhone(spec);
+  }
+  if (now - lastBhistMs >= 200) {
+    lastBhistMs = now;
+    String bh = buildBhist();
+    Serial.println(bh);
+    if (phoneSubscribed()) notifyPhone(bh);
   }
 
   if (gSettingsDirty && now - lastSaveMs > 1500) {

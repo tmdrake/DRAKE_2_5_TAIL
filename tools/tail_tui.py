@@ -88,8 +88,11 @@ class TailState:
     gain_mode: int = 0  # 0 float 60dB, 1 GND 50dB, 2 VDD 40dB
     ar_mode: int = 0    # 0 float 1:4000, 1 GND 1:2000, 2 VDD 1:500
     inject_src: int = 1  # 0 mic, 1 mix, 2 K
+    bpm: int = 0
+    bpm_conf: int = 0
     spec: list = field(default_factory=lambda: [0] * 16)
-    log: Deque[str] = field(default_factory=lambda: deque(maxlen=14))
+    bhist: list = field(default_factory=lambda: [0] * 22)
+    log: Deque[str] = field(default_factory=lambda: deque(maxlen=8))
     connected: bool = False
     port: str = ""
     last_stat: float = 0.0
@@ -136,6 +139,10 @@ def parse_stat(line: str, st: TailState) -> None:
                 st.police_on = 1 if int(v) else 0
             elif k == "SRC":
                 st.inject_src = max(0, min(2, int(v)))
+            elif k == "BPM":
+                st.bpm = max(0, int(v))
+            elif k == "Conf":
+                st.bpm_conf = max(0, min(100, int(v)))
             elif k == "U":
                 st.uptime = int(float(v))
             elif k == "Seq":
@@ -163,6 +170,26 @@ def parse_spec(line: str, st: TailState) -> None:
         for i, v in enumerate(vals[:16]):
             spec[i] = v
         st.spec = spec
+
+
+def parse_bhist(line: str, st: TailState) -> None:
+    if "BHIST" not in line:
+        return
+    rest = line[line.index("BHIST") + 5 :].strip()
+    vals = []
+    for p in rest.replace(" ", ",").split(","):
+        p = p.strip()
+        if not p:
+            continue
+        try:
+            vals.append(max(0, min(255, int(p))))
+        except ValueError:
+            continue
+    if vals:
+        hist = list(st.bhist)
+        for i, v in enumerate(vals[:22]):
+            hist[i] = v
+        st.bhist = hist
 
 
 def list_serial_ports():
@@ -285,6 +312,9 @@ class TailLink:
                         if "SPEC" in line:
                             parse_spec(line, self.st)
                             continue
+                        if "BHIST" in line:
+                            parse_bhist(line, self.st)
+                            continue
                         show = line if len(line) <= 72 else line[:69] + "…"
                         if any(k in show for k in ("STAT", "HBACK", "OK", "→", "UV", "P ")):
                             self.st.log.append(show)
@@ -308,6 +338,22 @@ def bar(val: int, lo: int, hi: int, width: int = 16) -> str:
     t = max(0.0, min(1.0, (val - lo) / (hi - lo)))
     n = int(round(t * width))
     return "█" * n + "·" * (width - n)
+
+
+# Index 0 is a visible dot so an empty hist is still 22 glyphs (not spaces).
+_BLOCKS = "·▁▂▃▄▅▆▇█"
+
+
+def spark(vals, highlight=None, hi_style: str = "bold yellow", style: str = "cyan") -> Text:
+    t = Text()
+    for i, v in enumerate(vals):
+        n = max(0, min(8, int(round(int(v) / 255 * 8))))
+        ch = _BLOCKS[n]
+        if highlight is not None and i == highlight:
+            t.append(ch, style=hi_style)
+        else:
+            t.append(ch, style=style)
+    return t
 
 
 def build_ui(st: TailState, hint: str) -> Layout:
@@ -373,6 +419,12 @@ def build_ui(st: TailState, hint: str) -> Layout:
     s2.add_column("v")
     khz = BAND_HZ[st.trigger_band] if 0 <= st.trigger_band < 16 else 0
     s2.add_row("Mic", f"{st.mic}  {bar(st.mic, 0, 800, 12)}")
+    bpm_n = str(st.bpm) if st.bpm else "—"
+    s2.add_row("BPM", f"{bpm_n}  conf {st.bpm_conf}%")
+    held = min(21, (st.bpm - 70) // 5) if st.bpm >= 70 else None
+    hist_cell = spark(st.bhist, held, "bold yellow", "magenta")
+    hist_cell.append("  70-180", style="dim")
+    s2.add_row("hist", hist_cell)
     s2.add_row("Trig K", f"K{st.trigger_band} ~{khz} Hz  (k/K)")
     s2.add_row("Inject", SRC_LABELS[st.inject_src] if 0 <= st.inject_src < 3 else "?")
     s2.add_row("GAIN", GAIN_LABELS[st.gain_mode] if 0 <= st.gain_mode < 3 else "?")
@@ -380,18 +432,16 @@ def build_ui(st: TailState, hint: str) -> Layout:
     s2.add_row("Gate G", f"{st.gate}  (wake M0/M1 when Mic > G)")
     s2.add_row("Uptime", f"{st.uptime}s")
     s2.add_row("HB Seq", f"{st.seq}")
-    spec_row = Text()
-    for i, v in enumerate(st.spec):
-        n = max(0, min(8, int(round(v / 255 * 8))))
-        ch = " ▁▂▃▄▅▆▇█"[n]
-        if i == st.trigger_band:
-            spec_row.append(ch, style="bold yellow")
-        else:
-            spec_row.append(ch, style="cyan")
+    spec_row = spark(st.spec, st.trigger_band, "bold yellow", "cyan")
     log_txt = "\n".join(st.log) if st.log else "[dim](log empty)[/]"
     layout["status"].update(
         Panel(
-            Group(s2, Text("FFT  "), spec_row, Text(""), Text.from_markup(f"[dim]{log_txt}[/]")),
+            Group(
+                s2,
+                Text("FFT  ") + spec_row,
+                Text(""),
+                Text.from_markup(f"[dim]{log_txt}[/]"),
+            ),
             title="Live / Spectrum / Log",
             border_style="green",
         )
@@ -587,6 +637,8 @@ def run_tui(port: str) -> None:
                         gain_mode=link.st.gain_mode,
                         ar_mode=link.st.ar_mode,
                         inject_src=link.st.inject_src,
+                        bpm=link.st.bpm,
+                        bpm_conf=link.st.bpm_conf,
                         spec=list(link.st.spec),
                         log=deque(link.st.log, maxlen=14),
                         connected=link.st.connected,

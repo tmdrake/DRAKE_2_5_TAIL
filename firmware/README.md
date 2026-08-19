@@ -8,6 +8,7 @@ PlatformIO project for **ESP32-WROOM-32** (`esp32dev`).
 - `src/modes.cpp` — modes 0–10 + EQ / Police extras; M0/M1 2.0 flood + idle pulse
 - `src/mic.cpp` — 2.0 envelope / gate (`|sample − DC|`)
 - `src/spectrum.cpp` — I2S ADC 20 kHz, 512 FFT, 16-band SPEC
+- `src/bpm.cpp` — kick flux on K0–K2 + IOI hist → STAT `BPM`/`Conf` + `BHIST` (22 bars × 5 BPM, ~5 Hz). Display only; not NVS. See [BPM.md](../BPM.md).
 - `src/settings.cpp` — NVS (`GN` / `AR` / `SRC` / `K` / sliders)
 
 ## Build / flash
@@ -30,7 +31,11 @@ Do not open the serial port with DTR/RTS asserted — that puts the chip in down
 After reset, phone BLE scan should list **TMDrake_2.5**. Serial log:
 
 ```
+Drake 2.5 Tail
+USB 115200 · BLE TMDrake_2.5 · BPM on · type ?
 BLE advertising TMDrake_2.5
 BLE connect
 BLE notify on
 ```
+
+USB always prints `SPEC` (~30 Hz) and `BHIST` (~5 Hz). BLE notifies those only while a phone is subscribed. STAT (~2 Hz) includes `BPM` / `Conf` when subscribed.

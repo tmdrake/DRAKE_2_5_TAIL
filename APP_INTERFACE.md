@@ -1,6 +1,6 @@
 # Drake 2.5 — App Interface
 
-**Version:** 2.5.0 (wire format compatible with APP_INTERFACE **v2.0**)
+**Version:** 2.5.1 (wire format compatible with APP_INTERFACE **v2.0**)
 **Device name:** `TMDrake_2.5`
 **Audience:** Drake 2.5 Flutter app (this repo) and Drake 2.0 APP (fallback)
 
@@ -38,8 +38,11 @@ Tail →  STAT M:… B:… V:… S:… G:… A:… E:… C:r,g,b T:… Mic:… H
 ```
 
 - Send `HB` on notify subscribe and every **2–5 s** while linked.
-- Unsolicited **STAT ~2 Hz** while a phone is subscribed.
+- Unsolicited **STAT ~2 Hz** while a phone is subscribed (includes `BPM` / `Conf`).
+- Unsolicited **SPEC ~30 Hz** on USB always, and on BLE while subscribed.
+- Unsolicited **BHIST ~5 Hz** on USB always, and on BLE while subscribed.
 - No RX for >10–12 s → app should mark STALE / reconnect.
+- `SPEC` / `BHIST` are high-rate paint lines. Skip them in USB logs (TUI already does).
 
 ---
 
@@ -48,7 +51,7 @@ Tail →  STAT M:… B:… V:… S:… G:… A:… E:… C:r,g,b T:… Mic:… H
 Example:
 
 ```
-STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 AR:0 EQ:0 P:0 HeadB:0 HeadT:0 U:340 Seq:168
+STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 AR:0 EQ:0 P:0 BPM:128 Conf:74 HeadB:0 HeadT:0 U:340 Seq:168
 ```
 
 | Token | Meaning |
@@ -69,6 +72,8 @@ STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 A
 | `SRC` | M0/M1 inject 0–2 (mic / mix / K) |
 | `EQ` | Equalizer extra 0/1 |
 | `P` | Police extra 0/1 |
+| `BPM` | Tempo 70–180, or **0 if unlocked** (FFT flux + IOI, not BeatNet). Lock at Conf ≥ 28, hold 4 s. |
+| `Conf` | BPM confidence 0–100 (`best*100/(sum+1)`). Does **not** gate `BHIST`. |
 | `HeadB` / `HeadT` | Always 0 (no Head) |
 | `U` | Uptime seconds |
 | `Seq` | Last HB sequence |
@@ -94,7 +99,7 @@ HB              heartbeat
 L               flash — full-bright white, ignores B
 R               resync / reset animation phase (TUI / 2.0 APP). 2.5 app does not show it (tail only; no Head/paws). Later all-in-one app may bring it back.
 Z               reboot
-?               help + STAT + SPEC
+?               help + STAT + SPEC  (BHIST keeps streaming on its own timer)
 ```
 
 Head leftovers (ignored): `F0` `F1` `F2` `FT` `I` `D`.
@@ -127,6 +132,28 @@ STAT includes K:<band>
 **G** wakes M0/M1 (`Mic` raw > G, ~2.5 s hold). Inject source is `SRC0` mic / `SRC1` mix / `SRC2` selected K (NVS). Mode 2 is the 2.0 VU bar. `EQ` paints the 16 bands on 11 spikes (gold = selected).
 
 Do **not** fit the old 2.0 ~159 Hz envelope LPF on GPIO 36 or high bands go dead.
+
+### BPM histogram (2.5.1 add-on)
+
+Flux on **K0–K2** (kick region), IOI histogram 70–180, hold + `Conf`. Does **not** drive LEDs. `BPM:0` while unlocked. Full algorithm: [BPM.md](BPM.md).
+
+```
+STAT … BPM:128 Conf:74
+Tail →  BHIST 0,12,80,…  22× 0–255  ~5 Hz on USB always, BLE while subscribed
+```
+
+| Item | Value |
+|------|--------|
+| Bars | 22 |
+| Width | 5 BPM (70–74, 75–79, … last bar **175–180**) |
+| Scale | Peak-normalized 0–255 (silent → all 0) |
+| Rate | 200 ms (`main.cpp`) |
+| Size | `BHIST ` + 22 ints ≈ 90 bytes (fits 247 MTU) |
+| Drive | Display only. Same IOI hist as STAT. |
+
+**`Conf` does not gate `BHIST`.** Bars move as soon as onsets land; the number waits for lock. Drake 2.0 APP ignores the extra tokens and the `BHIST` line.
+
+App **0.3.1**: 22-bar strip under the BPM line (gold = held). TUI: `hist` row in the Live column (not the log).
 
 ---
 

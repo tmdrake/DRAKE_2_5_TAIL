@@ -12,7 +12,11 @@ python tools/tail_tui.py -p COM5
 python tools/tail_tui.py --list
 ```
 
-`q` quits and releases the port.
+`q` quits and releases the port. After `pio run -t upload` you must relaunch — COM5 is exclusive and this script is not hot-reloaded.
+
+Live column (right): Mic, **BPM + conf**, **hist** sparkline (22 bars, 70–180, `·` empty / `█` peak, yellow = locked tempo), FFT, short log.
+
+`SPEC` (~30 Hz) and `BHIST` (~5 Hz) are parsed into those sparklines and **skipped in the log**. You will not see a `BHIST …` line scroll by; look at the **hist** row. Conf does **not** gate the bars — they move before the BPM number locks (Conf ≥ 28).
 
 | Key | Action |
 |-----|--------|

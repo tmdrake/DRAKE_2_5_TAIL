@@ -5,7 +5,7 @@ final Guid nusRxUuid = Guid('6E400002-B5A3-F393-E0A9-E50E24DCCA9E');
 final Guid nusTxUuid = Guid('6E400003-B5A3-F393-E0A9-E50E24DCCA9E');
 
 const String targetDeviceName = 'TMDrake_2.5';
-const String appVersionLabel = '0.2.0';
+const String appVersionLabel = '0.3.1';
 
 const Duration hbInterval = Duration(seconds: 2);
 const Duration staleTimeout = Duration(seconds: 12);
