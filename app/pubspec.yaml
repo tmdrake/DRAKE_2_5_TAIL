@@ -1,7 +1,7 @@
 name: drake_2_5_app
 description: Drake 2.5 tail controller — simple BLE NUS remote.
 publish_to: 'none'
-version: 0.3.1+4
+version: 0.3.2+5
 
 environment:
   sdk: ^3.12.2

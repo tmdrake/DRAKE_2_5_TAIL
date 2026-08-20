@@ -4,7 +4,7 @@
 
 2014 RedBot source is archived here as [`Drakes_New_tail_archive.rar`](Drakes_New_tail_archive.rar) ([notes](ORIGINAL_TAIL.md)). Not part of the ESP32 build.
 
-**Tail only.** ESP32 firmware for spikes + analog mic + BLE. No Head, no paws, no suit hub.
+**This repo is the tails you built** — standalone ESP32 spikes + analog mic + BLE. The **full suit** (Head / paws / hub) stays in Drake 2.0. Later we may add BPM to the suit build and merge repos **if that is still possible**; that is not in scope today.
 
 The 2014 RedBot tail used classic Bluetooth SPP (`$$$` / RN-42). This board is an **ESP32-WROOM-32** — Wi‑Fi **and BLE** are on the chip. Firmware advertises **`TMDrake_2.5`** as a Nordic UART Service (NUS) device so a phone can drive modes the same way Drake 2.0 APP talks to `TMDrake_tail`.
 
@@ -119,9 +119,9 @@ flutter pub get
 flutter run
 ```
 
-Phone: Scan → tap **TMDrake_2.5** → modes (incl. Equalizer + Police) / color wheel / spectrum **K** / inject SRC / **BPM + 22-bar hist** / Mic vs G.
+Phone: Scan → tap **TMDrake_2.5** → modes (incl. Equalizer + Police + **Beat**) / color wheel / spectrum **K** / inject SRC / **BPM + 22-bar hist** / Drive LEDs from BPM / Mic vs G.
 
-App version **0.3.1**. Package `com.tmdrake.drake_2_5_app`.
+App version **0.3.2**. Package `com.tmdrake.drake_2_5_app`.
 
 ---
 
@@ -136,7 +136,7 @@ App version **0.3.1**. Package `com.tmdrake.drake_2_5_app`.
 | 4 | Comet | 10 | Blackout |
 | 5 | Breathe | | |
 
-2.5 extras (not 0–10 ids): **`EQ`** Equalizer · **`P`** Police · **`SRC0–2`** Phase/Pulse inject (mic / mix / K).  
+2.5 extras (not 0–10 ids): **`EQ`** Equalizer · **`P`** Police · **`BEAT`** pulse on locked BPM · **`SRC0–2`** Phase/Pulse inject (mic / mix / K).  
 Also: `L` flash · `Z` reboot · `GN0–2` / `AR0–2` MAX9814 · `U`/`u`/`v` UV reserved.  
 `R` still works on USB/TUI (animation reset). The **2.5 app has no Resync** — that was suit-wide Head/paws lock. Later maybe one app for the whole suit.
 

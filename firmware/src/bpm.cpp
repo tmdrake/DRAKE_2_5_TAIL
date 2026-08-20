@@ -101,6 +101,8 @@ uint16_t bpmValue() { return held; }
 
 uint8_t bpmConf() { return conf; }
 
+uint32_t bpmLastOnsetMs() { return lastOnsetMs; }
+
 void bpmCopyHist(uint8_t out[BHIST_BARS]) {
   uint16_t acc[BHIST_BARS];
   memset(acc, 0, sizeof(acc));

@@ -36,6 +36,7 @@ String buildStat() {
   s += " SRC:" + String(gState.injectSrc);
   s += " EQ:" + String(gState.eqExtra ? 1 : 0);
   s += " P:" + String(gState.policeExtra ? 1 : 0);
+  s += " BEAT:" + String(gState.beatExtra ? 1 : 0);
   s += " BPM:" + String(bpmValue());
   s += " Conf:" + String(bpmConf());
   s += " HeadB:0 HeadT:0";
@@ -85,7 +86,7 @@ void processCommand(const String& raw) {
     return;
   }
   if (cmd == "?") {
-    reply(F("M0-10 B V S G A E/e C T K0-15 SRC0-2 GN0-2 AR0-2 EQ HB L R Z P"));
+    reply(F("M0-10 B V S G A E/e C T K0-15 SRC0-2 GN0-2 AR0-2 EQ P BEAT HB L R Z"));
     reply(buildSpec());
     reply(buildStat());
     return;
@@ -123,7 +124,10 @@ void processCommand(const String& raw) {
     bool on = !gState.policeExtra;
     if (cmd.length() > 1 && isDigit(cmd.charAt(1))) on = cmd.charAt(1) != '0';
     gState.policeExtra = on;
-    if (on) gState.eqExtra = false;
+    if (on) {
+      gState.eqExtra = false;
+      gState.beatExtra = false;
+    }
     modesReset();
     reply(gState.policeExtra ? F("OK P on") : F("OK P off"));
     reply(buildStat());
@@ -133,9 +137,26 @@ void processCommand(const String& raw) {
     bool on = true;
     if (cmd.length() > 2 && isDigit(cmd.charAt(2))) on = cmd.charAt(2) != '0';
     gState.eqExtra = on;
-    if (on) gState.policeExtra = false;
+    if (on) {
+      gState.policeExtra = false;
+      gState.beatExtra = false;
+    }
     modesReset();
     reply(gState.eqExtra ? F("OK EQ on") : F("OK EQ off"));
+    reply(buildStat());
+    return;
+  }
+  // BEAT before B (brightness). Extra, not a 0–10 mode. Not NVS.
+  if (cmd.startsWith("BEAT")) {
+    bool on = !gState.beatExtra;
+    if (cmd.length() > 4 && isDigit(cmd.charAt(4))) on = cmd.charAt(4) != '0';
+    gState.beatExtra = on;
+    if (on) {
+      gState.policeExtra = false;
+      gState.eqExtra = false;
+    }
+    modesReset();
+    reply(gState.beatExtra ? F("OK BEAT on") : F("OK BEAT off"));
     reply(buildStat());
     return;
   }
@@ -210,6 +231,7 @@ void processCommand(const String& raw) {
       gState.mode = (uint8_t)n;
       gState.policeExtra = false;
       gState.eqExtra = false;
+      gState.beatExtra = false;
       modesReset();
       gSettingsDirty = true;
     }

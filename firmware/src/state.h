@@ -16,6 +16,7 @@ struct TailState {
   int8_t themeId = 0;      // -1 custom
   bool policeExtra = false;
   bool eqExtra = false;     // 2.5 16-band paint on 11 spikes (not a 0–10 id)
+  bool beatExtra = false;   // 2.5 extra — pulse spikes on locked BPM grid
   uint8_t triggerBand = 2;  // K0–K15, default bass body
   uint8_t gainMode = 0;     // GN0–2: 0 float 60dB, 1 GND 50dB, 2 VDD 40dB
   uint8_t arMode = 0;       // AR0–2: 0 float 1:4000, 1 GND 1:2000, 2 VDD 1:500

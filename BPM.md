@@ -1,6 +1,6 @@
 # BPM detection
 
-**Status:** on the bench as a **2.5.1 add-on** (same tail `TMDrake_2.5`, not a 2.6 product). Firmware `bpm.cpp` / `bpm.h`. STAT `BPM` + `Conf`; unsolicited **`BHIST`**. App **0.3.1** and the USB TUI display it. **Does not drive LEDs.** Not stored in NVS.
+**Status:** on the bench as a **2.5.1 add-on** (same tail `TMDrake_2.5`, not a 2.6 product). Firmware `bpm.cpp` / `bpm.h`. STAT `BPM` + `Conf`; unsolicited **`BHIST`**. App **0.3.2** and the USB TUI display it. Extra **`BEAT`** pulses spikes on the locked grid (off by default, not NVS).
 
 DJ mixers (Pioneer, Denon, Serato, Traktor) do **not** “listen for a number.” They estimate **tempo + beat phase** from onsets, then lock a grid.
 
@@ -86,9 +86,11 @@ BHIST 0,12,80,40,…     22 commas, ~5 Hz, ~90 bytes
 
 Same hist that feeds STAT. Display only.
 
-### App (0.3.1)
+### App (0.3.2)
 
 Mic section: `BPM n · conf c%` (or `BPM — · listening`) plus a **22-bar strip**. Gold + white outline = currently held tempo. Bars use a 4% min height so the widget is visible when silent. Parses `BHIST` in `tail_link.dart` the same way as `SPEC`.
+
+**Drive LEDs from BPM** under the hist (and a **Beat** mode-grid tile) send `BEAT1` / `BEAT0`. Mutual exclusive with EQ / Police / M0–M10 extras.
 
 ### TUI
 
@@ -105,18 +107,45 @@ Rich table cells are one line. Do not put the sparkline after a `\n` in the BPM 
 
 ---
 
-## Not in this slice
+## `BEAT` extra (drive LEDs from BPM)
 
-- No LED flash / inject on beat
-- No beat-1 phase / metronome grid
+Extra, like Equalizer / Police — **not** a 0–10 mode. Off by default.
+
+```
+BEAT / BEAT1 / BEAT0     extra on / off. Parse before B (brightness).
+STAT … BEAT:0|1
+```
+
+| Piece | What it does |
+|-------|----------------|
+| When | Pulse only while locked (`BPM` 70–180). Unlocked = dim palette (~12%), no strobe. |
+| What | Fill spikes with current `C` / theme; envelope 1→0 over ~¼ period (70–160 ms). Period `60000/BPM` ms. Snap phase to a fresh K0–K2 onset (<35 ms). |
+| App | Toggle under the histogram (“Drive LEDs from BPM”) + **Beat** tile. |
+| TUI | Key `y`. Live row `Beat ON/off`. |
+| NVS | **Not** saved. Never persist the tempo number. |
+| vs SRC | `SRC` stays mic/mix/K for M0/M1. `BEAT` replaces the current extra (clears EQ / Police). |
+
+Not yet: BeatNet, bar-1 phase, beat-sync VU, persist `BEAT`.
+
+---
+
+## Still later
+
 - No BeatNet / aubio on the ESP32
-- BPM / Conf / EQ / Police are **not** in NVS (`settings.cpp` saves mode, B, V, S, G, A, E, RGB, T, K, GN, AR, SRC)
 - App has no “lock this BPM” button yet
+- BPM / Conf / EQ / Police / BEAT are **not** in NVS (`settings.cpp` saves mode, B, V, S, G, A, E, RGB, T, K, GN, AR, SRC)
 
-LED use later (only after the number is stable on real MAX9814 music):
+---
 
-- Flash / inject on beat phase (like the 2014 lamp blip, but in time)
-- VU peak hold synced to the grid
+## Drake Suit Build (later — not this session)
+
+Owner: this repo stays the **built tails**. The **full suit** is Drake 2.0 (hub + Head + paws).
+
+When we pick that up:
+
+- Add BPM / `BHIST` / `BEAT` to the Drake Suit Build so the suit can lock tempo too
+- **Merging repos is on the table if it is still possible** (shared `bpm.cpp`, one app, or one firmware family). Decide then. Do not merge, submodule, or copy this tree into 2.0 today.
+- Suit still needs ESP-NOW / ASK / Resync. This tail-only app must not grow Head/paws UI until that project starts.
 
 ---
 
@@ -132,4 +161,4 @@ Do not block the MAX9814 bench on this.
 
 ---
 
-*Readout + histogram only. Tune flux/hold on real music before any beat-sync flash.*
+*Readout + histogram + optional `BEAT` pulse. Tune on real music before persisting `BEAT` or syncing VU.*

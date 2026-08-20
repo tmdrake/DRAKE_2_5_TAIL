@@ -85,6 +85,7 @@ class TailState:
     trigger_band: int = 2
     eq_on: int = 0
     police_on: int = 0
+    beat_on: int = 0
     gain_mode: int = 0  # 0 float 60dB, 1 GND 50dB, 2 VDD 40dB
     ar_mode: int = 0    # 0 float 1:4000, 1 GND 1:2000, 2 VDD 1:500
     inject_src: int = 1  # 0 mic, 1 mix, 2 K
@@ -137,6 +138,8 @@ def parse_stat(line: str, st: TailState) -> None:
                 st.eq_on = 1 if int(v) else 0
             elif k == "P":
                 st.police_on = 1 if int(v) else 0
+            elif k == "BEAT":
+                st.beat_on = 1 if int(v) else 0
             elif k == "SRC":
                 st.inject_src = max(0, min(2, int(v)))
             elif k == "BPM":
@@ -381,7 +384,7 @@ def build_ui(st: TailState, hint: str) -> Layout:
     mt.add_column("Mode")
     mt.add_column("", width=2)
     for mid, name in MODES:
-        extra = st.eq_on or st.police_on
+        extra = st.eq_on or st.police_on or st.beat_on
         mark = "▶" if mid == st.mode and not extra else ""
         style = "bold white on purple" if mid == st.mode and not extra else ""
         mt.add_row(str(mid), name, mark, style=style)
@@ -389,7 +392,9 @@ def build_ui(st: TailState, hint: str) -> Layout:
     mt.add_row("x", "Equalizer", "▶" if st.eq_on else "", style=eq_style)
     p_style = "bold white on purple" if st.police_on else ""
     mt.add_row("p", "Police", "▶" if st.police_on else "", style=p_style)
-    layout["modes"].update(Panel(mt, title="Modes  [0-9] [a]=10  [x]=EQ  [p]=Police", border_style="cyan"))
+    b_style = "bold white on purple" if st.beat_on else ""
+    mt.add_row("y", "Beat", "▶" if st.beat_on else "", style=b_style)
+    layout["modes"].update(Panel(mt, title="Modes  [0-9] [a]=10  [x]=EQ  [p]=Police  [y]=Beat", border_style="cyan"))
 
     stbl = Table(show_header=False, box=box.SIMPLE, expand=True)
     stbl.add_column("Key", style="yellow", width=6)
@@ -425,6 +430,7 @@ def build_ui(st: TailState, hint: str) -> Layout:
     hist_cell = spark(st.bhist, held, "bold yellow", "magenta")
     hist_cell.append("  70-180", style="dim")
     s2.add_row("hist", hist_cell)
+    s2.add_row("Beat", "ON  (y)" if st.beat_on else "off  (y)")
     s2.add_row("Trig K", f"K{st.trigger_band} ~{khz} Hz  (k/K)")
     s2.add_row("Inject", SRC_LABELS[st.inject_src] if 0 <= st.inject_src < 3 else "?")
     s2.add_row("GAIN", GAIN_LABELS[st.gain_mode] if 0 <= st.gain_mode < 3 else "?")
@@ -449,7 +455,7 @@ def build_ui(st: TailState, hint: str) -> Layout:
 
     help_text = (
         "[bold]Keys[/]  0-9 mode · a=M10 · [ ] B · ; ' V · , . S · g/G gate · n/N A · "
-        "i GAIN · o AR · w inject SRC · k/K trigger band · x EQ · e sound · t theme · p police · l flash · "
+        "i GAIN · o AR · w inject SRC · k/K trigger band · x EQ · e sound · t theme · p police · y beat · l flash · "
         "[bold cyan]:[/] cmd · q quit\n"
         f"[dim]{hint}[/]"
     )
@@ -613,6 +619,10 @@ def run_tui(port: str) -> None:
                         link.send("EQ")
                     elif ch == "p":
                         link.send("P")
+                    elif ch in ("y", "Y"):
+                        with link._lock:
+                            on = link.st.beat_on
+                        link.send("BEAT0" if on else "BEAT1")
                     elif ch == "z":
                         link.send("Z")
                         hint = "Reboot sent (Z)"
@@ -634,13 +644,15 @@ def run_tui(port: str) -> None:
                         trigger_band=link.st.trigger_band,
                         eq_on=link.st.eq_on,
                         police_on=link.st.police_on,
+                        beat_on=link.st.beat_on,
                         gain_mode=link.st.gain_mode,
                         ar_mode=link.st.ar_mode,
                         inject_src=link.st.inject_src,
                         bpm=link.st.bpm,
                         bpm_conf=link.st.bpm_conf,
                         spec=list(link.st.spec),
-                        log=deque(link.st.log, maxlen=14),
+                        bhist=list(link.st.bhist),
+                        log=deque(link.st.log, maxlen=8),
                         connected=link.st.connected,
                         port=link.st.port,
                         last_stat=link.st.last_stat,

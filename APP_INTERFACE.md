@@ -51,7 +51,7 @@ Tail →  STAT M:… B:… V:… S:… G:… A:… E:… C:r,g,b T:… Mic:… H
 Example:
 
 ```
-STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 AR:0 EQ:0 P:0 BPM:128 Conf:74 HeadB:0 HeadT:0 U:340 Seq:168
+STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 AR:0 EQ:0 P:0 BEAT:0 BPM:128 Conf:74 HeadB:0 HeadT:0 U:340 Seq:168
 ```
 
 | Token | Meaning |
@@ -72,6 +72,7 @@ STAT M:1 B:65 V:100 S:100 G:40 A:100 E:1 C:255,60,0 T:1 Mic:260 K:2 SRC:1 GN:0 A
 | `SRC` | M0/M1 inject 0–2 (mic / mix / K) |
 | `EQ` | Equalizer extra 0/1 |
 | `P` | Police extra 0/1 |
+| `BEAT` | Pulse-on-BPM extra 0/1 (off by default; not NVS). Parse command `BEAT*` before `B`. |
 | `BPM` | Tempo 70–180, or **0 if unlocked** (FFT flux + IOI, not BeatNet). Lock at Conf ≥ 28, hold 4 s. |
 | `Conf` | BPM confidence 0–100 (`best*100/(sum+1)`). Does **not** gate `BHIST`. |
 | `HeadB` / `HeadT` | Always 0 (no Head) |
@@ -109,13 +110,14 @@ Head leftovers (ignored): `F0` `F1` `F2` `FT` `I` `D`.
 ```
 P / P1 / P0     police bounce (LED-only extra; not a 0–10 id). STAT `P:0|1`
 EQ / EQ1 / EQ0  16-band equalizer on 11 spikes (2.5 extra; not a 0–10 id)
+BEAT / BEAT1 / BEAT0  pulse spikes on locked BPM grid (2.5 extra; not a 0–10 id). STAT `BEAT:0|1`. Parse **before** `B`. Not NVS.
 SRC0 / SRC1 / SRC2  M0/M1 inject: mic · mix · K-band (gate stays mic; NVS)
 GN0 / GN1 / GN2 MAX9814 GAIN on GPIO 32 (NVS)
 AR0 / AR1 / AR2 MAX9814 AR on GPIO 33 (NVS)
 U / u / v<n>    UV up / off / set — no-op until hardware
 ```
 
-Parse `SRC*` **before** `S` (amp). Parse `GN*` / `AR*` **before** `G` (gate) and `A` (preamp). Extra STAT tokens are ignored by Drake 2.0 APP.
+Parse `SRC*` **before** `S` (amp). Parse `GN*` / `AR*` **before** `G` (gate) and `A` (preamp). Parse `BEAT*` **before** `B` (brightness). Extra STAT tokens are ignored by Drake 2.0 APP.
 
 **2.5 vs 2.0:** `T` / `C` change the palette only. They do **not** switch to M9. Tap `M9` for Solid. Drake 2.0 APP still works; theme chips there will recolor without jumping mode.
 
@@ -135,7 +137,7 @@ Do **not** fit the old 2.0 ~159 Hz envelope LPF on GPIO 36 or high bands go dead
 
 ### BPM histogram (2.5.1 add-on)
 
-Flux on **K0–K2** (kick region), IOI histogram 70–180, hold + `Conf`. Does **not** drive LEDs. `BPM:0` while unlocked. Full algorithm: [BPM.md](BPM.md).
+Flux on **K0–K2** (kick region), IOI histogram 70–180, hold + `Conf`. `BPM:0` while unlocked. Extra `BEAT` (off by default) pulses spikes on the locked grid. Full algorithm: [BPM.md](BPM.md).
 
 ```
 STAT … BPM:128 Conf:74
@@ -149,11 +151,11 @@ Tail →  BHIST 0,12,80,…  22× 0–255  ~5 Hz on USB always, BLE while subscr
 | Scale | Peak-normalized 0–255 (silent → all 0) |
 | Rate | 200 ms (`main.cpp`) |
 | Size | `BHIST ` + 22 ints ≈ 90 bytes (fits 247 MTU) |
-| Drive | Display only. Same IOI hist as STAT. |
+| Drive | Display always. LEDs only if extra `BEAT` is on **and** BPM is locked. |
 
 **`Conf` does not gate `BHIST`.** Bars move as soon as onsets land; the number waits for lock. Drake 2.0 APP ignores the extra tokens and the `BHIST` line.
 
-App **0.3.1**: 22-bar strip under the BPM line (gold = held). TUI: `hist` row in the Live column (not the log).
+App **0.3.2**: 22-bar strip under the BPM line (gold = held) + **Drive LEDs from BPM** / Beat tile. TUI: `hist` row + `y`. `BEAT` pulses current palette on the held grid (`60000/BPM` ms); dim idle while unlocked. Off by default. Not NVS.
 
 ---
 

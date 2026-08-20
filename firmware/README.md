@@ -5,10 +5,10 @@ PlatformIO project for **ESP32-WROOM-32** (`esp32dev`).
 - `src/pins.h` — GPIO + LED type
 - `src/ble_nus.cpp` — NimBLE Nordic UART, advertises `TMDrake_2.5`
 - `src/commands.cpp` — USB + BLE share `processCommand`
-- `src/modes.cpp` — modes 0–10 + EQ / Police extras; M0/M1 2.0 flood + idle pulse
+- `src/modes.cpp` — modes 0–10 + EQ / Police / **BEAT** extras; M0/M1 2.0 flood + idle pulse
 - `src/mic.cpp` — 2.0 envelope / gate (`|sample − DC|`)
 - `src/spectrum.cpp` — I2S ADC 20 kHz, 512 FFT, 16-band SPEC
-- `src/bpm.cpp` — kick flux on K0–K2 + IOI hist → STAT `BPM`/`Conf` + `BHIST` (22 bars × 5 BPM, ~5 Hz). Display only; not NVS. See [BPM.md](../BPM.md).
+- `src/bpm.cpp` — kick flux on K0–K2 + IOI hist → STAT `BPM`/`Conf` + `BHIST` (~5 Hz). Extra `BEAT` pulses current palette on the locked grid (off by default, not NVS). See [BPM.md](../BPM.md).
 - `src/settings.cpp` — NVS (`GN` / `AR` / `SRC` / `K` / sliders)
 
 ## Build / flash
@@ -38,4 +38,4 @@ BLE connect
 BLE notify on
 ```
 
-USB always prints `SPEC` (~30 Hz) and `BHIST` (~5 Hz). BLE notifies those only while a phone is subscribed. STAT (~2 Hz) includes `BPM` / `Conf` when subscribed.
+USB always prints `SPEC` (~30 Hz) and `BHIST` (~5 Hz). BLE notifies those only while a phone is subscribed. STAT (~2 Hz) includes `BPM` / `Conf` / `BEAT` when subscribed.

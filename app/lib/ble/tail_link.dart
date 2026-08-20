@@ -563,6 +563,7 @@ class TailLink extends ChangeNotifier {
     }
     if (map.containsKey('EQ')) suit.eqOn = map['EQ'] == '1';
     if (map.containsKey('P')) suit.policeOn = map['P'] == '1';
+    if (map.containsKey('BEAT')) suit.beatOn = map['BEAT'] == '1';
     if (map.containsKey('BPM')) {
       suit.bpm = int.tryParse(map['BPM']!) ?? suit.bpm;
     }
@@ -629,6 +630,7 @@ class TailLink extends ChangeNotifier {
     suit.mode = id;
     suit.eqOn = false;
     suit.policeOn = false;
+    suit.beatOn = false;
     notifyListeners();
     unawaited(send('M$id'));
   }
@@ -636,6 +638,7 @@ class TailLink extends ChangeNotifier {
   void setEqualizer() {
     suit.eqOn = true;
     suit.policeOn = false;
+    suit.beatOn = false;
     notifyListeners();
     unawaited(send('EQ'));
   }
@@ -643,8 +646,27 @@ class TailLink extends ChangeNotifier {
   void setPolice() {
     suit.policeOn = true;
     suit.eqOn = false;
+    suit.beatOn = false;
     notifyListeners();
     unawaited(send('P1'));
+  }
+
+  void setBeat() {
+    suit.beatOn = true;
+    suit.eqOn = false;
+    suit.policeOn = false;
+    notifyListeners();
+    unawaited(send('BEAT1'));
+  }
+
+  void toggleBeat() {
+    if (suit.beatOn) {
+      suit.beatOn = false;
+      notifyListeners();
+      unawaited(send('BEAT0'));
+    } else {
+      setBeat();
+    }
   }
 
   void applyTheme(Map<String, dynamic> t) {

@@ -33,6 +33,7 @@ Live column (right): Mic, **BPM + conf**, **hist** sparkline (22 bars, 70–180,
 | `w` | Cycle Phase/Pulse inject (`SRC0` mic · `SRC1` mix · `SRC2` K) |
 | `t` | Next theme |
 | `p` | Police extra |
+| `y` | Beat extra (`BEAT` — pulse on locked BPM) |
 | `l` | Flash |
 | `:` | Raw cmd (`K0`, `C255,0,0`) |
 | `q` | Quit |

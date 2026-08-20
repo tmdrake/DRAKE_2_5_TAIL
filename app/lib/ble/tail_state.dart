@@ -58,6 +58,7 @@ class TailState {
   int arMode = 0; // 0 float 1:4000, 1 GND 1:2000, 2 VDD 1:500
   bool eqOn = false; // 2.5 extra — 16-band paint, not a 0–10 id
   bool policeOn = false; // 2.5 extra — red/blue bounce, not mode 6
+  bool beatOn = false; // 2.5 extra — pulse on locked BPM grid
   int injectSrc = 1; // 0 mic · 1 mix · 2 K-band
   int bpm = 0;
   int bpmConf = 0;

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "bpm.h"
 #include "leds.h"
 #include "mic.h"
 #include "spectrum.h"
@@ -29,6 +30,7 @@ static bool wasFlooding = false;
 static int idleBri = 0;
 static bool idleDown = false;
 static uint32_t idleLast = 0;
+static uint32_t beatOrigin = 0;
 
 static uint32_t frameMs() {
   // Drake 2.0: V 0 = 40 ms flood, V 100 = 8 ms. Wider so the slider is obvious.
@@ -55,6 +57,7 @@ void modesReset() {
   idleBri = 0;
   idleDown = false;
   idleLast = 0;
+  beatOrigin = 0;
   memset(fireHeat, 0, sizeof(fireHeat));
   memset(sparkleAge, 0, sizeof(sparkleAge));
   lastFrame = 0;
@@ -420,6 +423,35 @@ static void modePolice() {
   ledsShow();
 }
 
+static void modeBeat() {
+  uint16_t bpm = bpmValue();
+  uint32_t now = millis();
+  uint32_t onset = bpmLastOnsetMs();
+  if (onset && (now - onset) < 35) {
+    beatOrigin = onset;
+  }
+  if (bpm < 70) {
+    beatOrigin = 0;
+    float k = 0.12f;
+    ledsFill((uint8_t)(gState.r * k), (uint8_t)(gState.g * k),
+             (uint8_t)(gState.b * k));
+    ledsShow();
+    return;
+  }
+  uint32_t period = 60000UL / bpm;
+  if (beatOrigin == 0) beatOrigin = now;
+  uint32_t age = (now - beatOrigin) % period;
+  uint32_t decay = period / 4;
+  if (decay < 70) decay = 70;
+  if (decay > 160) decay = 160;
+  float k = 0;
+  if (age < decay) k = 1.0f - (float)age / (float)decay;
+  k = 0.06f + 0.94f * k;
+  ledsFill((uint8_t)(gState.r * k + 0.5f), (uint8_t)(gState.g * k + 0.5f),
+           (uint8_t)(gState.b * k + 0.5f));
+  ledsShow();
+}
+
 void modesTick() {
   if (ledsFlashActive()) {
     ledsTickFlash();
@@ -427,10 +459,13 @@ void modesTick() {
   }
 
   uint32_t now = millis();
-  uint8_t m = gState.policeExtra ? 11 : (gState.eqExtra ? 12 : gState.mode);
+  uint8_t m = gState.policeExtra ? 11
+                                : (gState.eqExtra ? 12
+                                                 : (gState.beatExtra ? 13
+                                                                     : gState.mode));
 
-  // Sound / VU / EQ run every loop so the envelope stays live.
-  bool always = (m == 0 || m == 1 || m == 2 || m == 12);
+  // Sound / VU / EQ / BEAT run every loop so the envelope stays live.
+  bool always = (m == 0 || m == 1 || m == 2 || m == 12 || m == 13);
   if (!always && now - lastFrame < frameMs()) return;
   if (m == 5) {
     if (now - lastFrame < 40) return;
@@ -476,6 +511,9 @@ void modesTick() {
       break;
     case 12:
       modeEqualizer();
+      break;
+    case 13:
+      modeBeat();
       break;
     default:
       modeBreathe();

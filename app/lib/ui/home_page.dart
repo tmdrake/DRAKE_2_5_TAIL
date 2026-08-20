@@ -399,7 +399,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 for (final m in kModes) {
                   tiles.add(
                     tile(
-                      sel: !s.eqOn && !s.policeOn && s.mode == m['id'],
+                      sel: !s.eqOn &&
+                          !s.policeOn &&
+                          !s.beatOn &&
+                          s.mode == m['id'],
                       icon: m['icon'] as IconData,
                       name: m['name'] as String,
                       onTap: () => link.setMode(m['id'] as int),
@@ -422,6 +425,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         icon: Icons.local_police,
                         name: 'Police',
                         onTap: link.setPolice,
+                      ),
+                    );
+                    tiles.add(
+                      tile(
+                        sel: s.beatOn,
+                        icon: Icons.music_note,
+                        name: 'Beat',
+                        onTap: link.setBeat,
                       ),
                     );
                   }
@@ -546,6 +557,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             const Text(
               '70–180 · 5 BPM/bar · peak-norm IOI (same hist as Conf)',
               style: TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: link.toggleBeat,
+                icon: Icon(s.beatOn ? Icons.music_note : Icons.music_off),
+                label: Text(
+                  s.beatOn
+                      ? (s.bpm > 0
+                          ? 'Beat drive ON  ·  ${s.bpm} BPM'
+                          : 'Beat drive ON  ·  waiting for lock')
+                      : 'Drive LEDs from BPM',
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             _micVsGate(cs, s),
