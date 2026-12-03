@@ -16,7 +16,8 @@ USB serial 115200  →  same commands (lab / first bring-up)
 | | |
 |--|--|
 | Board | DORHEA ESP32-WROOM-32, CP2102, USB-C — flash as `esp32dev` |
-| USB | **COM5** (Silicon Labs CP210x) when plugged in |
+| Also | ESP32-S3 SuperMini (ESP32-S3FH4R2) — env `esp32-s3-supermini`. Pin remap in [HARDWARE.md](HARDWARE.md) |
+| USB | **COM5** (Silicon Labs CP210x) on the WROOM-32. SuperMini is native USB CDC (no COM port pinned) |
 | BLE name | `TMDrake_2.5` |
 | NUS | `6E400001-B5A3-F393-E0A9-E50E24DCCA9E` |
 | Pins | [HARDWARE.md](HARDWARE.md) |
@@ -66,11 +67,21 @@ Drake 2.0 APP will also see this tail (it matches NUS and names containing `TMDr
 
 ## Flash firmware
 
-Board on USB (CP2102 → COM5):
+`pio run` builds both boards. Flash one env.
+
+WROOM-32 (CP2102 → COM5):
 
 ```bash
 cd firmware
-pio run -t upload
+pio run -e esp32dev -t upload
+pio device monitor -b 115200
+```
+
+ESP32-S3 SuperMini (native USB, no CP2102). 5 V WS2812 data on GPIO13 needs a one-way single-transistor 3.3-to-5 V level shifter. See [HARDWARE.md](HARDWARE.md).
+
+```bash
+cd firmware
+pio run -e esp32-s3-supermini -t upload
 pio device monitor -b 115200
 ```
 

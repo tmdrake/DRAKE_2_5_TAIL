@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Adafruit_NeoPixel.h>
 
 #include "ble_nus.h"
 #include "bpm.h"
@@ -9,6 +10,20 @@
 #include "pins.h"
 #include "spectrum.h"
 #include "state.h"
+
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+// SuperMini RGB is a WS2812 on GPIO48. digitalWrite() will not blink it
+// and can glitch the pixel. Drive it as a one-pixel strip instead.
+static Adafruit_NeoPixel statusLed(1, STATUS_LED_PIN, STATUS_LED_TYPE);
+static uint8_t lastStatus = 0xFF;
+
+static void statusShow(uint8_t g) {
+  if (g == lastStatus) return;
+  lastStatus = g;
+  statusLed.setPixelColor(0, 0, g, 0);
+  statusLed.show();
+}
+#endif
 
 static String usbBuf;
 static uint32_t lastStatMs = 0;
@@ -31,11 +46,26 @@ static void pollUsb() {
 }
 
 void setup() {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  statusLed.begin();
+  statusLed.clear();
+  statusShow(24);  // dim green while coming up
+
+  Serial.begin(115200);
+  // Native USB CDC is not up until the host opens the port. Do not
+  // block boot on it — BLE still has to advertise if nobody is attached.
+  uint32_t t0 = millis();
+  while (!Serial && millis() - t0 < 1500) {
+    delay(10);
+  }
+  delay(50);
+#else
   pinMode(ONBOARD_LED_PIN, OUTPUT);
   digitalWrite(ONBOARD_LED_PIN, HIGH);
 
   Serial.begin(115200);
   delay(200);
+#endif
   Serial.println();
   Serial.println(F("Drake 2.5 Tail"));
   Serial.println(F("USB 115200 · BLE TMDrake_2.5 · BPM on · type ?"));
@@ -48,7 +78,11 @@ void setup() {
   modesReset();
   bleBegin();
 
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  statusShow(0);
+#else
   digitalWrite(ONBOARD_LED_PIN, LOW);
+#endif
 }
 
 void loop() {
@@ -82,6 +116,11 @@ void loop() {
     settingsSave();
   }
 
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  // Heartbeat on the onboard WS2812 (dim green).
+  statusShow(((now / 400) % 2) ? 20 : 0);
+#else
   // Heartbeat LED while advertising / running.
   digitalWrite(ONBOARD_LED_PIN, (now / 400) % 2);
+#endif
 }

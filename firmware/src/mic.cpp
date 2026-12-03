@@ -4,7 +4,8 @@
 #include "state.h"
 
 // Drake 2.0 ballistics: |sample − 1.25 V| → EMA → noise floor → excess / peak.
-// I2S owns GPIO 36, so the abs-peak comes from the FFT core's last frame.
+// The sampler owns MIC_PIN (GPIO36 on the WROOM-32, GPIO1 on the SuperMini),
+// so the abs-peak comes from the FFT core's last frame.
 
 static uint16_t rawCached = 0;
 static float ema = 0;
