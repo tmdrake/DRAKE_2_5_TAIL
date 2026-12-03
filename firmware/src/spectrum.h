@@ -14,6 +14,6 @@ uint8_t spectrumBand(uint8_t i);
 float spectrumTrigger01();
 uint16_t spectrumTriggerRaw();
 uint16_t spectrumEnvPeak();  // max |sample − 1.25 V mid| this FFT frame
-uint16_t spectrumDcMean();   // measured I2S DC (expect ~1551)
+uint16_t spectrumDcMean();   // measured ADC DC, 12-bit counts (expect ~1551)
 uint16_t spectrumBandHz(uint8_t i);
 String buildSpec();

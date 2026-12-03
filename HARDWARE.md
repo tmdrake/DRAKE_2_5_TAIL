@@ -50,7 +50,7 @@ If colors are rotated, change `LED_PIXEL_TYPE` in `pins.h` only.
 
 - Pixels want a **separate 5 V rail** and common GND with the ESP32.
 - Do not run 11 LEDs at full white off the DevKit USB 5 V pin.
-- Many WS2812s accept 3.3 V data; add a level shifter if the first pixel is flaky.
+- Spike data is 3.3 V. A 5 V strip needs a one-way single-transistor 3.3-to-5 V level shifter on the data line.
 
 ## Mic — MAX9814, 5-pin breakout (locked)
 
@@ -109,6 +109,38 @@ After wire-up: quiet `Mic` in the TUI, set **G** above that (default **40**). Ta
 | UV emitters | PWM on GPIO 25; commands `U` / `u` / `v<n>` |
 | IMU | I2C 21/22; bump flash + extra accel color |
 
+## ESP32-S3 SuperMini
+
+Second PlatformIO env: `esp32-s3-supermini`. Chip **ESP32-S3FH4R2** (4 MB quad flash, 2 MB QSPI PSRAM, native USB on GPIO19/20). Board file is `esp32-s3-devkitc-1` with flash forced to 4 MB and `board_build.arduino.memory_type = qio_qspi` (never OPI). `pins.h` selects this map when `CONFIG_IDF_TARGET_ESP32S3` is set. The WROOM-32 map above is unchanged.
+
+The S3 has no `I2S_MODE_ADC_BUILT_IN`. The 20 kHz / 512 / 16-band sampler uses the ESP-IDF 4.4 ADC continuous (DMA) driver on ADC1. NimBLE is unchanged. GPIO22–25 do not exist. GPIO36 is not an ADC pin. Only GPIO1–13 and 43/44 are on the headers. Do not use strapping pins **0, 3, 45, 46**. Leave **19/20** to USB.
+
+| Function | WROOM-32 | SuperMini | Notes |
+|----------|----------|-----------|--------|
+| Spike data (WS2812) | GPIO **13** | GPIO **13** | Right header. One-way single-transistor 3.3-to-5 V shifter on this line. |
+| MAX9814 OUT | GPIO **36** (ADC1_CH0) | GPIO **1** (ADC1_CH0) | Stay on ADC1 so sampling works with BLE. |
+| MAX9814 VDD | GPIO **4** | GPIO **4** | Driven HIGH at boot. 3.3 V only. |
+| MAX9814 GAIN | GPIO **32** | GPIO **5** | Hi-Z / GND / 3.3 V. |
+| MAX9814 AR | GPIO **33** | GPIO **6** | Hi-Z / GND / 3.3 V. |
+| Status LED | GPIO **2** | GPIO **48** WS2812 | On-board 1-pixel NeoPixel. Do not `digitalWrite(48)`. |
+| UV PWM (reserved) | GPIO **25** | GPIO **7** | Not driven. |
+| IMU SDA / SCL (reserved) | GPIO **21 / 22** | GPIO **8 / 9** | Arduino S3 Wire defaults. Not driven. |
+
+Header, USB-C at the top:
+
+- Left: **TX, RX, 1 (mic OUT), 2, 3, 4 (mic VDD), 5 (GAIN), 6 (AR), 7 (UV reserved)**
+- Right: **5V, GND, 3V3, 13 (spike data), 12, 11, 10, 9 (SCL reserved), 8 (SDA reserved)**
+
+**5 V WS2812 data on GPIO13 needs a one-way single-transistor 3.3-to-5 V level shifter.** The S3 pin is 3.3 V and the data only travels from the ESP32 to the first pixel, so one transistor in one direction is enough. Power the 11 spikes from a **separate 5 V rail** with common GND. Do not run a full-white strip off the SuperMini 5V pin. The MAX9814 stays on 3.3 V — no shifter on the mic, and never put 5 V on an S3 GPIO.
+
+If the onboard pixel comes up red instead of green, that unit is likely an HW747 V0.0.2 and `STATUS_LED_TYPE` should be `NEO_RGB + NEO_KHZ800`. Spike color flags stay in `LED_PIXEL_TYPE`.
+
+Arduino IDE: **ESP32S3 Dev Module**, USB CDC On Boot = **Enabled**, USB Mode = **Hardware CDC and JTAG**, Flash Size = **4MB**, PSRAM = **QSPI PSRAM**, partition scheme closest to **Minimal SPIFFS**. PlatformIO is the supported path (`pio run -e esp32-s3-supermini`).
+
+This SuperMini map was checked by building both PlatformIO envs. It has not been flashed to hardware.
+
 ## Windows serial
 
-CP2102. If no COM port appears, install Silicon Labs VCP.
+WROOM-32: CP2102. If no COM port appears, install Silicon Labs VCP.
+
+SuperMini: native USB CDC. No CP2102 driver. If no port appears, use a data-capable cable and hold BOOT while plugging in.

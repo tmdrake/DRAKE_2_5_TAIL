@@ -16,8 +16,8 @@ This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE)
 | **Advertise `TMDrake_2.5`** | Distinct from `TMDrake_tail`. 2.0 APP will still *see* it (name contains `TMDrake` + NUS) |
 | **New Flutter app in `app/`** | Same TMDrake look as 2.0 (head, Impeller ambient, purple/cyan). Thinner UI + **device picker**. After first tap, **Keep tail linked** saves the ID and auto-reconnects |
 | **UV / IMU later** | Pins reserved. Commands stubbed. Owner thinks they have an IMU; confirm chip first |
-| **MAX9814 VDD = GPIO 4** | Stay on 4. Neighbors of GPIO 36 cannot source power. |
-| **MAX9814 GAIN = GPIO 32, AR = GPIO 33** | First output pins on the VP row. Tristate (`GN0–2` / `AR0–2`), NVS. Not 34/35 (input-only). |
+| **MAX9814 VDD = GPIO 4** | Stay on 4. On the WROOM-32, neighbors of GPIO 36 cannot source power. The SuperMini keeps VDD on 4. |
+| **MAX9814 GAIN / AR** | WROOM-32: GPIO 32 / 33 (not 34/35, input-only). SuperMini: GPIO 5 / 6. Tristate (`GN0–2` / `AR0–2`), NVS, either board. |
 | **BPM** | Add-on on this 2.5 tail (not a 2.6 product). Flux on K0–K2 + IOI histogram. STAT `BPM`/`Conf` + `BHIST` + extra `BEAT` (pulse on locked grid, off by default, not NVS). App 0.3.2 + TUI `y`. [BPM.md](BPM.md) |
 
 ---
@@ -73,7 +73,8 @@ firmware/src/
                   M0/M1 = 2.0 soundloop. G wakes. SRC0/1/2 = mic / mix / K inject.
                   Idle = 2.0 fading() purple pulse @ 50 ms (not Speed, not theme).
   mic.cpp         2.0 envelope: AC vs measured DC + floor + excess (VU / gate)
-  spectrum.cpp    I2S ADC 20 kHz, 512 FFT on core 0, 16 bands; calls bpmOnFrame
+  spectrum.cpp    20 kHz, 512 FFT on core 0, 16 bands; calls bpmOnFrame
+                  WROOM-32: I2S ADC. SuperMini: adc_digi DMA (no I2S ADC)
   bpm.cpp         kick flux K0–K2 + IOI histogram → STAT BPM/Conf + BHIST
                   extra BEAT pulses palette on locked grid (modes.cpp case 13)
   leds.cpp        brightness scale + flash overlay
@@ -82,6 +83,8 @@ firmware/src/
 
 Platform: `espressif32@6.9.0` (Arduino-ESP32 **2.0.17**) + **NimBLE-Arduino 1.4.3**.
 
+Second env `esp32-s3-supermini` is the ESP32-S3 SuperMini (see [HARDWARE.md](HARDWARE.md)). `pins.h` switches maps on `CONFIG_IDF_TARGET_ESP32S3`. The S3 build replaces I2S ADC with `adc_digi` DMA; NimBLE stays 1.4.3. `pio run` builds both envs. Flash with `-e esp32dev` or `-e esp32-s3-supermini`.
+
 Do **not** bump to Arduino-ESP32 3.x / NimBLE 2.x without rewriting `ble_nus.cpp` callbacks (`onWrite` / `onSubscribe` signatures changed).
 
 ### Flash / serial
@@ -89,7 +92,9 @@ Do **not** bump to Arduino-ESP32 3.x / NimBLE 2.x without rewriting `ble_nus.cpp
 ```powershell
 $env:Path = "C:\Users\drago\AppData\Roaming\Python\Python314\Scripts;" + $env:Path
 cd firmware
-pio run -t upload          # upload_port = COM5
+pio run                    # both envs
+pio run -e esp32dev -t upload   # WROOM-32, upload_port = COM5
+# pio run -e esp32-s3-supermini -t upload
 python ..\tools\tail_tui.py
 ```
 
