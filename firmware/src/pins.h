@@ -3,6 +3,8 @@
 #include <Adafruit_NeoPixel.h>
 
 // DORHEA ESP32-WROOM-32 30-pin DevKit. Edit this file only for wiring changes.
+// Clock: stay 240 MHz unless the enclosed tail runs hot (then underclock).
+// Next PCB: break out touch / hall (not GPIO 36 — mic). Die TSENS needs no pin.
 
 #define LED_PIN 13
 #define NUM_LEDS 11         // this build: 11 spikes (2.0 hub was 12)

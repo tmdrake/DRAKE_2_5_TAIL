@@ -19,6 +19,8 @@ This repo is **Drake 2.5 Tail** — a standalone ESP32 tail (spikes + mic + BLE)
 | **MAX9814 VDD = GPIO 4** | Stay on 4. Neighbors of GPIO 36 cannot source power. |
 | **MAX9814 GAIN = GPIO 32, AR = GPIO 33** | First output pins on the VP row. Tristate (`GN0–2` / `AR0–2`), NVS. Not 34/35 (input-only). |
 | **BPM** | Add-on on this 2.5 tail (not a 2.6 product). Flux on K0–K2 + IOI histogram. STAT `BPM`/`Conf` + `BHIST` + extra `BEAT` (pulse on locked grid, off by default, not NVS). App 0.3.2 + TUI `y`. [BPM.md](BPM.md) |
+| **CPU 240 MHz** | Default. Fine in the tail for now. Owner has underclocked ESP32 in the past to run cooler — only if die heat becomes a problem. Do not drop clock “for fun.” |
+| **Die temp later** | Chip sits **inside the tail**, so internal TSENS (crude die °C) may be worth a STAT token if it runs hot. Not wired, not in firmware yet. Not a room thermometer. |
 
 ---
 
@@ -186,9 +188,11 @@ NVS namespace `drake25` (1.5 s debounce after last change):
 3. **Drake Suit Build (later, not this session):** port BPM / `BHIST` / `BEAT` onto the full suit so Head/paws can follow tempo. Investigate **merging repos** then (shared `bpm.cpp`, or one app) **if it is still possible and useful**. Until that project starts: this repo stays tails; 2.0 stays the suit hub. Do not copy files across now.
 4. UV PWM on GPIO 25 + live `U`/`u`/`v`.
 5. IMU on 21/22 once the chip is identified (not RedBot). Bump flash + optional accel color extra.
-6. Optional keep-linked foreground service in the Flutter app.
-7. **All-in-one app** (maybe, with #3): one phone UI for tail + Head + paws. Bring back Resync / suit phase lock, ESP-NOW, ASK.
-8. **Log / dB mic + gate** (maybe, do not rush): envelope is **linear** peak-abs + peak-relative. **LED brightness already tracks the music well without compression** — leave inject/VU linear. `STAT Mic` and `G` are the **same EMA count** (wake if Mic > G). The app Mic bar is that pair with a white G tick. VU/inject is a **different** 0–1 excess/peak. If we add dB, put it on the Mic/G meter only.
+6. Optional STAT die temp if the enclosed chip runs hot. Then underclock only if that number is ugly. Hall shares GPIO 36/39 — do not enable it on this board (mic is 36).
+7. **Next PCB:** break out leftover sensors (touch, hall on a pin **other than 36**, optional external analog temp). Keep 21/22 I2C. [HARDWARE.md](HARDWARE.md).
+8. Optional keep-linked foreground service in the Flutter app.
+9. **All-in-one app** (maybe, with #3): one phone UI for tail + Head + paws. Bring back Resync / suit phase lock, ESP-NOW, ASK.
+10. **Log / dB mic + gate** (maybe, do not rush): envelope is **linear** peak-abs + peak-relative. **LED brightness already tracks the music well without compression** — leave inject/VU linear. `STAT Mic` and `G` are the **same EMA count** (wake if Mic > G). The app Mic bar is that pair with a white G tick. VU/inject is a **different** 0–1 excess/peak. If we add dB, put it on the Mic/G meter only.
 
 Mic wiring, 16-band FFT, `K` trigger, `SRC` inject, Equalizer, Police, hue wheel, no-Resync app, BPM readout + `BHIST` + `BEAT` extra, and GitHub (`tmdrake/DRAKE_2_5_TAIL`) are **done**.
 

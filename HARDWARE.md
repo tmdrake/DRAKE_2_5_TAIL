@@ -102,12 +102,23 @@ Expect more BLE hash without the old LPF — AGC + software gate handle it.
 
 After wire-up: quiet `Mic` in the TUI, set **G** above that (default **40**). Tap `K0`–`K2` for kick. M0/M1 **SRC2** uses that band for inject; **SRC0** is 2.0 mic-only.
 
+## Clock / thermal
+
+The module is **inside the tail**, so die heat is real (BLE + 512 FFT + pixels).
+
+- **Keep 240 MHz** unless the tail actually runs hot. Owner has underclocked ESP32 before to cool it; that is a last resort, not a default.
+- On-chip **TSENS** = crude **die** °C, not room air. Useful as a “is the pouch cooking” STAT later. Not enabled yet.
+- On-chip **hall** uses ADC1 **GPIO 36 / 39**. **Do not turn hall on this spin** — 36 is MAX9814 OUT.
+- No per-core thermal diodes. One TSENS for the silicon.
+
 ## Reserved (roadmap)
 
 | Piece | Plan |
 |-------|------|
 | UV emitters | PWM on GPIO 25; commands `U` / `u` / `v<n>` |
 | IMU | I2C 21/22; bump flash + extra accel color |
+| Die temp STAT | Firmware-only; no extra pin. If enclosed chip runs hot. |
+| **Next PCB** | Break out leftover ESP32 sensors: touch pads, hall on a pin **other than 36**, optional external analog temp. Leave 21/22 for IMU. Do not steal ADC1_CH0 from the mic. |
 
 ## Windows serial
 
